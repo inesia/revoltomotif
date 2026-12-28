@@ -1,0 +1,22 @@
+---
+import type { Article } from "../types/article";
+
+interface Props {
+  article: Article;
+  eager?: boolean;
+}
+
+const { article, eager = false } = Astro.props;
+const isManga = article.coverKind === "manga";
+---
+
+<img
+  class:list={["photo", isManga ? "sky" : "ig"]}
+  src={article.coverImage}
+  alt={article.imageAlt}
+  width={isManga ? 1672 : 397}
+  height={isManga ? 941 : 530}
+  loading={eager ? "eager" : "lazy"}
+  fetchpriority={eager ? "high" : "auto"}
+  decoding="async"
+/>

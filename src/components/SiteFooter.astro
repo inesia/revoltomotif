@@ -1,0 +1,22 @@
+---
+import { siteConfig } from "../config/site";
+
+const links = [
+  { href: "/tentang/", label: "Tentang Kami" },
+  { href: "/kontak/", label: "Kontak" },
+  { href: "/pedoman-media-siber/", label: "Pedoman Media Siber" },
+  { href: "/disclaimer/", label: "Disclaimer" },
+];
+---
+
+<footer>
+  <div class="wrap">
+    <strong>{siteConfig.tagline.toUpperCase()}</strong>
+    <nav class="footer-links" aria-label="Informasi situs">
+      {links.map((link) => <a href={link.href}>{link.label}</a>)}
+    </nav>
+    <a href={siteConfig.instagramUrl} target="_blank" rel="noopener">
+      {siteConfig.instagramHandle} ↗
+    </a>
+  </div>
+</footer>

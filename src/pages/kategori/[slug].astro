@@ -1,0 +1,28 @@
+---
+import type { GetStaticPaths } from "astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ArticleList from "../../components/ArticleList.astro";
+import { articleService } from "../../services/article-service";
+
+export const getStaticPaths = (() => {
+  return articleService.getCategories().map((category) => ({
+    params: { slug: category.slug },
+    props: { category },
+  }));
+}) satisfies GetStaticPaths;
+
+const { category } = Astro.props;
+const articles = await articleService.getArticlesByCategory(category.slug);
+const categoryNames = articleService.getCategoryNames();
+---
+
+<BaseLayout
+  title={`${category.name} — Revolt Otomotif`}
+  current={category.slug}
+>
+  <article>
+    <a href="/">← Beranda</a>
+    <h2>{category.name}</h2>
+    <ArticleList articles={articles} categoryNames={categoryNames} />
+  </article>
+</BaseLayout>

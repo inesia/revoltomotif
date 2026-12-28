@@ -1,0 +1,35 @@
+---
+import ArticleCard from "./ArticleCard.astro";
+import type { Article } from "../types/article";
+
+interface Props {
+  articles: Article[];
+  categoryNames: Record<string, string>;
+  emptyMessage?: string;
+}
+
+const {
+  articles,
+  categoryNames,
+  emptyMessage = "Belum ada artikel. Coba topik lain atau kembali ke beranda.",
+} = Astro.props;
+---
+
+{
+  articles.length ? (
+    articles.map((article) => (
+      <ArticleCard
+        article={article}
+        categoryName={categoryNames[article.category] ?? article.category}
+      />
+    ))
+  ) : (
+    <p class="empty-state">
+      {emptyMessage}{" "}
+      <a href="/">
+        <u>beranda</u>
+      </a>
+      .
+    </p>
+  )
+}

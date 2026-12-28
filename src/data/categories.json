@@ -1,0 +1,22 @@
+[
+  {
+    "slug": "breaking-industry-shift",
+    "name": "Breaking & Industry Shift",
+    "navLabel": "Breaking"
+  },
+  {
+    "slug": "deep-dive-edukasi",
+    "name": "Deep-Dive & Edukasi Konsumen",
+    "navLabel": "Deep-Dive"
+  },
+  {
+    "slug": "revolt-debate",
+    "name": "The Revolt Debate",
+    "navLabel": "Debate"
+  },
+  {
+    "slug": "on-ground-first-look",
+    "name": "On-Ground & First Look",
+    "navLabel": "First Look"
+  }
+]

@@ -1,0 +1,54 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import HomeHero from "../components/HomeHero.astro";
+import ArticleList from "../components/ArticleList.astro";
+import DriveSafelyBanner from "../components/DriveSafelyBanner.astro";
+import { articleService } from "../services/article-service";
+import { siteConfig } from "../config/site";
+
+const { featured, latest, feed, driveSafely } =
+  await articleService.getHomepage();
+const categoryNames = articleService.getCategoryNames();
+---
+
+<BaseLayout
+  title={`${siteConfig.name} — ${siteConfig.tagline}`}
+  description={siteConfig.description}
+  current="beranda"
+  image="/assets/ig/livina.webp"
+>
+  {
+    featured ? (
+      <div class="grid">
+        <HomeHero
+          article={featured}
+          categoryName={categoryNames[featured.category] ?? featured.category}
+        />
+        <aside>
+          <h2>
+            Terkini <i></i>
+          </h2>
+          <ArticleList articles={latest} categoryNames={categoryNames} />
+          <a class="more" href="/artikel/">
+            Semua artikel <b>↗</b>
+          </a>
+        </aside>
+      </div>
+    ) : null
+  }
+  {
+    feed.length ? (
+      <section class="feed">
+        <h2>
+          Feed <i></i>
+        </h2>
+        <ArticleList articles={feed} categoryNames={categoryNames} />
+      </section>
+    ) : null
+  }
+  {
+    driveSafely ? (
+      <DriveSafelyBanner href={`/artikel/${driveSafely.slug}/`} />
+    ) : null
+  }
+</BaseLayout>

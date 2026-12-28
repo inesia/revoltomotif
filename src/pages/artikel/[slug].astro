@@ -1,0 +1,192 @@
+---
+import type { GetStaticPaths } from "astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import CoverImage from "../../components/CoverImage.astro";
+import ArticleList from "../../components/ArticleList.astro";
+import { articleService } from "../../services/article-service";
+import { siteConfig } from "../../config/site";
+import { formatArticleDate } from "../../lib/dates";
+import { absoluteUrl } from "../../lib/seo";
+
+export const getStaticPaths = (async () => {
+  const articles = await articleService.getPublishedArticles();
+  return articles.map((article) => ({
+    params: { slug: article.slug },
+    props: { article },
+  }));
+}) satisfies GetStaticPaths;
+
+const { article } = Astro.props;
+const related = await articleService.getRelatedArticles(article);
+const categoryName = articleService.getCategoryName(article.category);
+const categoryNames = articleService.getCategoryNames();
+const author = articleService.getAuthorBySlug(article.author);
+const topics = article.tags.map((tag) => ({
+  slug: tag,
+  label: articleService.getTopicBySlug(tag)?.label ?? tag,
+  href: articleService.getTopicBySlug(tag) ? `/topik/${tag}/` : null,
+}));
+const isInstagram = article.coverKind === "instagram";
+const body =
+  article.content[0] === article.excerpt
+    ? article.content.slice(1)
+    : article.content;
+const pageUrl = absoluteUrl(`/artikel/${article.slug}/`, Astro.url);
+const imageUrl = absoluteUrl(article.coverImage, Astro.url);
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "NewsArticle",
+  headline: article.title,
+  description: article.seo.description,
+  image: [imageUrl],
+  datePublished: article.publishedAt,
+  dateModified: article.updatedAt,
+  inLanguage: "id-ID",
+  mainEntityOfPage: pageUrl,
+  articleSection: categoryName,
+  keywords: topics.map((topic) => topic.label).join(", "),
+  author: {
+    "@type": "Organization",
+    name: author?.name ?? "Redaksi Revolt",
+    url: author ? absoluteUrl(`/penulis/${author.slug}/`, Astro.url) : pageUrl,
+  },
+  publisher: {
+    "@type": "Organization",
+    name: siteConfig.name,
+  },
+};
+---
+
+<BaseLayout
+  title={article.seo.title}
+  description={article.seo.description}
+  image={article.coverImage}
+  type="article"
+  publishedAt={article.publishedAt}
+  updatedAt={article.updatedAt}
+  jsonLd={jsonLd}
+>
+  <article class:list={["story", { "ig-story": isInstagram }]}>
+    <nav class="crumbs" aria-label="Jejak halaman">
+      <a href="/">Beranda</a>
+      <span aria-hidden="true">/</span>
+      <a href={`/kategori/${article.category}/`}>{categoryName}</a>
+    </nav>
+    {
+      isInstagram ? (
+        <div class="story-layout">
+          <figure class="cover">
+            <CoverImage article={article} eager={true} />
+            <figcaption>Sampul Instagram</figcaption>
+          </figure>
+          <div>
+            <header class="story-head">
+              <div class="by">
+                <em>
+                  <a href={`/kategori/${article.category}/`}>{categoryName}</a>
+                </em>
+                NASKAH CONTOH
+              </div>
+              <h1>{article.title}</h1>
+              <p class="story-lead">{article.excerpt}</p>
+              <p class="story-meta">
+                {
+                  author ? (
+                    <a rel="author" href={`/penulis/${author.slug}/`}>
+                      {author.name}
+                    </a>
+                  ) : (
+                    "Redaksi Revolt"
+                  )
+                }
+                <span aria-hidden="true">·</span>
+                <time datetime={article.publishedAt}>
+                  {formatArticleDate(article.publishedAt)}
+                </time>
+                {
+                  article.updatedAt !== article.publishedAt ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        Diperbarui{" "}
+                        <time datetime={article.updatedAt}>
+                          {formatArticleDate(article.updatedAt)}
+                        </time>
+                      </span>
+                    </>
+                  ) : null
+                }
+              </p>
+            </header>
+            <div class="story-body">
+              {body.map((paragraph) => <p>{paragraph}</p>)}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <header class="story-head">
+            <div class="by">
+              <em>
+                <a href={`/kategori/${article.category}/`}>{categoryName}</a>
+              </em>
+              NASKAH CONTOH
+            </div>
+            <h1>{article.title}</h1>
+            <p class="story-lead">{article.excerpt}</p>
+            <p class="story-meta">
+              {
+                author ? (
+                  <a rel="author" href={`/penulis/${author.slug}/`}>
+                    {author.name}
+                  </a>
+                ) : (
+                  "Redaksi Revolt"
+                )
+              }
+              <span aria-hidden="true">·</span>
+              <time datetime={article.publishedAt}>
+                {formatArticleDate(article.publishedAt)}
+              </time>
+              {
+                article.updatedAt !== article.publishedAt ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      Diperbarui{" "}
+                      <time datetime={article.updatedAt}>
+                        {formatArticleDate(article.updatedAt)}
+                      </time>
+                    </span>
+                  </>
+                ) : null
+              }
+            </p>
+          </header>
+          <figure class="cover">
+            <CoverImage article={article} eager={true} />
+          </figure>
+          <div class="story-body">
+            {body.map((paragraph) => <p>{paragraph}</p>)}
+          </div>
+        </>
+      )
+    }
+    {
+      topics.length ? (
+        <p class="story-tags">
+          Topik:{" "}
+          {topics.map((topic) =>
+            topic.href ? (
+              <a href={topic.href}>#{topic.label}</a>
+            ) : (
+              <span>#{topic.label}</span>
+            ),
+          )}
+        </p>
+      ) : null
+    }
+    <h2>Baca juga</h2>
+    <ArticleList articles={related} categoryNames={categoryNames} />
+  </article>
+</BaseLayout>

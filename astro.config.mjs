@@ -1,0 +1,24 @@
+import { defineConfig } from "astro/config";
+import tailwindcss from "@tailwindcss/vite";
+import { revoltCms } from "./cms/server.mjs";
+
+export default defineConfig({
+  output: "static",
+  trailingSlash: "always",
+  outDir: "./build",
+  build: {
+    format: "directory",
+  },
+  redirects: {
+    "/kategori/berita/": "/kategori/breaking-industry-shift/",
+    "/kategori/analisis/": "/kategori/revolt-debate/",
+    "/kategori/elektrik/": "/kategori/deep-dive-edukasi/",
+    "/kategori/ulasan/": "/kategori/on-ground-first-look/",
+    "/kategori/budaya/": "/kategori/revolt-debate/",
+    "/kategori/drive-safely/": "/kategori/deep-dive-edukasi/",
+    "/simpanan/": "/",
+  },
+  vite: {
+    plugins: [tailwindcss(), revoltCms()],
+  },
+});

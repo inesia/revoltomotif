@@ -1,0 +1,57 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { siteConfig } from "../config/site";
+
+const description =
+  "Revolt Otomotif adalah media otomotif pop-culture. Dead Press Society. Bagian detail editorial dari unggahan Instagram.";
+---
+
+<BaseLayout title="Tentang Kami — Revolt Otomotif" description={description}>
+  <article>
+    <a href="/">← Beranda</a>
+    <h1>Tentang Kami</h1>
+    <p>
+      Revolt Otomotif adalah media otomotif dengan sudut pandang pop-culture.
+      Nama Revolt membawa semangat membantah kebiasaan lama. Volt menandai arus
+      baru, termasuk kendaraan listrik. Otomotif tetap jadi medan utamanya:
+      mobil, jalan, industri, dan cara orang hidup bersama kendaraan.
+    </p>
+    <p>
+      Tagline kami <strong>{siteConfig.tagline}</strong>. Situs ini adalah bagian
+      detail editorial dari unggahan Instagram{" "}
+      <a href={siteConfig.instagramUrl} target="_blank" rel="noopener">{siteConfig.instagramHandle}</a>.
+      Unggahan di Instagram membuka percakapan. Tulisan di sini mengurai konteks,
+      data, dan pertanyaan yang tidak muat di satu bingkai.
+    </p>
+    <h2>Rubrik</h2>
+    <ul>
+      <li>
+        <a href="/kategori/breaking-industry-shift/">Breaking & Industry Shift</a>
+        — perubahan industri, kebijakan, dan kabar yang menggeser peta otomotif.
+      </li>
+      <li>
+        <a href="/kategori/deep-dive-edukasi/">Deep-Dive & Edukasi Konsumen</a>
+        — penjelasan praktis agar pembaca bisa membandingkan, merawat, dan
+        memutuskan dengan lebih jernih.
+      </li>
+      <li>
+        <a href="/kategori/revolt-debate/">The Revolt Debate</a>
+        — perdebatan, budaya mobil, dan pertanyaan yang belum punya jawaban
+        tunggal.
+      </li>
+      <li>
+        <a href="/kategori/on-ground-first-look/">On-Ground & First Look</a>
+        — laporan dari lapangan, ruang pamer, dan kesan pertama.
+      </li>
+    </ul>
+    <h2>Drive Safely Movement</h2>
+    <p>
+      Keselamatan di jalan tetap jadi pengingat tetap di situs ini. Drive Safely
+      Movement hadir sebagai banner, bukan sebagai rubrik berita.
+    </p>
+    <p>
+      Naskah yang tayang saat ini masih berupa contoh untuk pratinjau pembaca.
+      Liputan lengkap akan mengikuti alur redaksi yang sama.
+    </p>
+  </article>
+</BaseLayout>

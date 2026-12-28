@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>CMS Revolt Otomotif</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <strong>REVOLT</strong>
+        <span>CMS lokal</span>
+      </div>
+      <nav class="tabs" aria-label="Bagian CMS">
+        <button type="button" data-tab="articles" aria-pressed="true">Artikel</button>
+        <button type="button" data-tab="homepage" aria-pressed="false">Beranda</button>
+        <button type="button" data-tab="topics" aria-pressed="false">Topik</button>
+      </nav>
+      <a class="site-link" href="/" target="_blank" rel="noopener">Lihat situs</a>
+    </header>
+
+    <p class="notice">
+      Mode lokal tanpa login. Perubahan disimpan ke <code>src/data/</code> dan hanya aktif saat
+      <code>npm run dev</code>.
+    </p>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <main>
+      <section id="panel-articles" class="panel layout">
+        <aside class="sidebar">
+          <button type="button" id="new-article" class="btn btn-accent">+ Artikel baru</button>
+          <label class="field">
+            <span>Cari artikel</span>
+            <input type="search" id="article-search" placeholder="Judul atau slug" />
+          </label>
+          <ul id="article-list" class="article-list"></ul>
+        </aside>
+
+        <form id="article-form" class="editor" novalidate>
+          <div class="editor-head">
+            <h1 id="editor-title">Artikel baru</h1>
+            <div class="editor-actions">
+              <a id="preview-link" class="btn" target="_blank" rel="noopener" hidden>Pratinjau</a>
+              <button type="button" id="delete-article" class="btn btn-danger" hidden>Hapus</button>
+              <button type="submit" class="btn btn-accent">Simpan</button>
+            </div>
+          </div>
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+
+          <div class="grid">
+            <div class="col-main">
+              <label class="field">
+                <span>Judul</span>
+                <input name="title" required />
+              </label>
+              <div class="field">
+                <span>Slug URL</span>
+                <div class="inline">
+                  <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" />
+                  <button type="button" id="slug-from-title" class="btn btn-small">Dari judul</button>
+                </div>
+                <small id="slug-help">ID permanen dibuat dari slug saat artikel pertama disimpan.</small>
+              </div>
+              <label class="field">
+                <span>Ringkasan / lead</span>
+                <textarea name="excerpt" rows="3" required></textarea>
+                <small>Tampil di kartu dan sebagai paragraf pembuka.</small>
+              </label>
+              <label class="field">
+                <span>Isi naskah</span>
+                <textarea name="content" rows="16" required></textarea>
+                <small>Pisahkan paragraf dengan satu baris kosong. <b id="content-count">0</b> paragraf.</small>
+              </label>
+            </div>
+
+            <div class="col-side">
+              <fieldset class="box">
+                <legend>Terbit</legend>
+                <label class="field">
+                  <span>Status</span>
+                  <select name="status">
+                    <option value="draft">Draf</option>
+                    <option value="published">Terbit</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Tanggal terbit</span>
+                  <input type="date" name="publishedAt" required />
+                </label>
+                <label class="check">
+                  <input type="checkbox" name="featured" />
+                  <span>Tandai unggulan</span>
+                </label>
+              </fieldset>
+
+              <fieldset class="box">
+                <legend>Klasifikasi</legend>
+                <label class="field">
+                  <span>Rubrik</span>
+                  <select name="category" id="category-select"></select>
+                </label>
+                <label class="field">
+                  <span>Penulis</span>
+                  <select name="author" id="author-select"></select>
+                </label>
+                <div class="field">
+                  <span>Topik</span>
+                  <div id="tag-options" class="tag-options"></div>
+                </div>
+              </fieldset>
+
+              <fieldset class="box">
+                <legend>Sampul</legend>
+                <img id="cover-preview" class="cover-preview" alt="" hidden />
+                <label class="field">
+                  <span>Pilih gambar</span>
+                  <select name="coverImage" id="cover-select"></select>
+                </label>
+                <label class="field">
+                  <span>Unggah gambar baru</span>
+                  <input type="file" id="cover-upload" accept=".webp,.png,.jpg,.jpeg,.avif" />
+                  <small>WEBP, PNG, JPG, atau AVIF. Maksimal 5 MB.</small>
+                </label>
+                <div class="field">
+                  <span>Gaya sampul</span>
+                  <label class="check"><input type="radio" name="coverKind" value="instagram" /> <span>Instagram (4:5)</span></label>
+                  <label class="check"><input type="radio" name="coverKind" value="manga" /> <span>Ilustrasi manga</span></label>
+                </div>
+                <label class="field">
+                  <span>Teks alternatif gambar</span>
+                  <input name="imageAlt" required />
+                </label>
+              </fieldset>
+            </div>
+          </div>
+
+          <fieldset class="box seo">
+            <legend>SEO</legend>
+            <div class="seo-grid">
+              <div>
+                <label class="field">
+                  <span>Judul SEO <b id="seo-title-count" class="count"></b></span>
+                  <input name="seoTitle" required />
+                </label>
+                <label class="field">
+                  <span>Deskripsi SEO <b id="seo-desc-count" class="count"></b></span>
+                  <textarea name="seoDescription" rows="3" required></textarea>
+                </label>
+                <button type="button" id="seo-fill" class="btn btn-small">Isi dari judul dan ringkasan</button>
+              </div>
+              <div>
+                <p class="label">Pratinjau Google</p>
+                <div class="serp">
+                  <span id="serp-url" class="serp-url"></span>
+                  <span id="serp-title" class="serp-title"></span>
+                  <span id="serp-desc" class="serp-desc"></span>
+                </div>
+                <ul id="seo-checks" class="checks"></ul>
+              </div>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+
+      <section id="panel-homepage" class="panel" hidden>
+        <form id="homepage-form" class="editor narrow">
+          <div class="editor-head">
+            <h1>Kurasi beranda</h1>
+            <button type="submit" class="btn btn-accent">Simpan beranda</button>
+          </div>
+          <label class="field">
+            <span>Headline utama</span>
+            <select name="featuredId" id="featured-select"></select>
+          </label>
+          <label class="field">
+            <span>Banner Drive Safely Movement</span>
+            <select name="driveSafelyId" id="drive-select"></select>
+          </label>
+          <div class="field">
+            <span>Kabar terbaru (urutan tampil)</span>
+            <ol id="latest-list" class="latest-list"></ol>
+            <div class="inline">
+              <select id="latest-add"></select>
+              <button type="button" id="latest-add-btn" class="btn btn-small">Tambah</button>
+            </div>
+            <small>Hanya artikel berstatus terbit yang muncul di situs.</small>
+          </div>
+        </form>
+      </section>
+
+      <section id="panel-topics" class="panel" hidden>
+        <div class="editor narrow">
+          <div class="editor-head">
+            <h1>Topik</h1>
+          </div>
+          <form id="topic-form" class="inline">
+            <input id="topic-label" placeholder="Nama topik, mis. Toyota Avanza" required />
+            <button type="submit" class="btn btn-accent">Tambah topik</button>
+          </form>
+          <ul id="topic-list" class="topic-list"></ul>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

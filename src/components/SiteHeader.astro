@@ -1,0 +1,36 @@
+---
+import type { Category } from "../types/article";
+
+interface Props {
+  current?: string;
+  categories: Category[];
+}
+
+const { current = "", categories } = Astro.props;
+---
+
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="/"><i></i>REVOLT<span>OTOMOTIF</span></a>
+    <nav id="nav">
+      <a href="/" class:list={[{ active: current === "beranda" }]}>Beranda</a>
+      {
+        categories.map((category) => (
+          <a
+            href={`/kategori/${category.slug}/`}
+            class:list={[{ active: current === category.slug }]}
+            title={category.name}
+          >
+            {category.navLabel}
+          </a>
+        ))
+      }
+    </nav>
+    <div class="tools">
+      <button id="find" type="button" aria-label="Cari artikel" title="Cari artikel">
+        <b class="lens"></b>
+      </button>
+      <button id="menu" type="button" aria-label="Menu" title="Menu">☰</button>
+    </div>
+  </div>
+</header>

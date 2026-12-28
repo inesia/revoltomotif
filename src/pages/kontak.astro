@@ -1,0 +1,36 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { siteConfig } from "../config/site";
+
+const description =
+  "Hubungi Revolt Otomotif lewat Instagram @revoltomotif.id untuk redaksi, koreksi, dan hak jawab.";
+---
+
+<BaseLayout title="Kontak — Revolt Otomotif" description={description}>
+  <article>
+    <a href="/">← Beranda</a>
+    <h1>Kontak</h1>
+    <p>
+      Untuk sementara, saluran resmi Revolt Otomotif adalah Instagram{" "}
+      <a href={siteConfig.instagramUrl} target="_blank" rel="noopener">{siteConfig.instagramHandle}</a>.
+      Kirim pesan langsung ke akun itu untuk pertanyaan redaksi, usulan liputan,
+      koreksi, dan hak jawab.
+    </p>
+    <h2>Yang perlu disertakan</h2>
+    <ul>
+      <li>Nama dan cara menghubungi kembali.</li>
+      <li>Tautan atau judul tulisan yang dimaksud, jika ada.</li>
+      <li>Bagian yang perlu dikoreksi, beserta sumber pendukung.</li>
+    </ul>
+    <h2>Koreksi dan hak jawab</h2>
+    <p>
+      Permintaan ralat, koreksi, dan hak jawab ditangani sesuai{" "}
+      <a href="/pedoman-media-siber/">Pedoman Media Siber</a>. Jika koreksi
+      diterbitkan, catatan itu akan ditautkan ke tulisan asal.
+    </p>
+    <p>
+      Alamat surel redaksi akan dicantumkan di halaman ini setelah saluran itu
+      siap.
+    </p>
+  </article>
+</BaseLayout>

@@ -1,0 +1,26 @@
+---
+import CoverImage from "./CoverImage.astro";
+import type { Article } from "../types/article";
+
+interface Props {
+  article: Article;
+  categoryName: string;
+}
+
+const { article, categoryName } = Astro.props;
+const highlight = "Skyline R34?";
+const lead = article.title.endsWith(highlight)
+  ? article.title.slice(0, -highlight.length)
+  : article.title;
+---
+
+<a class="feature" href={`/artikel/${article.slug}/`}>
+  <CoverImage article={article} eager={true} />
+  <div class="by">
+    <em>SOROTAN</em> {categoryName} &nbsp; / &nbsp; REDAKSI REVOLT
+  </div>
+  <h1>
+    {lead}{article.title.endsWith(highlight) ? <span>{highlight}</span> : null}
+  </h1>
+  <p>{article.excerpt}</p>
+</a>

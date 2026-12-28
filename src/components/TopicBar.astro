@@ -1,0 +1,22 @@
+---
+import type { Topic } from "../types/article";
+
+interface Props {
+  topics: Topic[];
+}
+
+const { topics } = Astro.props;
+---
+
+<div class="topics">
+  <div class="wrap">
+    <strong>↗ RAMAI</strong>
+    <div id="tags">
+      {
+        topics.map((topic) => (
+          <a href={`/topik/${topic.slug}/`}>#{topic.label}</a>
+        ))
+      }
+    </div>
+  </div>
+</div>

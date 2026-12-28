@@ -1,0 +1,24 @@
+---
+import CoverImage from "./CoverImage.astro";
+import type { Article } from "../types/article";
+
+interface Props {
+  article: Article;
+  categoryName: string;
+}
+
+const { article, categoryName } = Astro.props;
+---
+
+<a
+  class="item"
+  href={`/artikel/${article.slug}/`}
+  data-article-id={article.id}
+  data-search={`${article.title} ${article.excerpt} ${categoryName} ${article.tags.join(" ")} ${article.content.join(" ")}`.toLowerCase()}
+>
+  <CoverImage article={article} />
+  <div>
+    <small>{categoryName}</small>
+    <h3>{article.title}</h3>
+  </div>
+</a>

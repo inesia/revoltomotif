@@ -1,0 +1,31 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import ArticleList from "../components/ArticleList.astro";
+import { articleService } from "../services/article-service";
+
+const articles = await articleService.getPublishedArticles();
+const categoryNames = articleService.getCategoryNames();
+---
+
+<BaseLayout title="Pencarian — Revolt Otomotif">
+  <article class="search-page">
+    <a href="/">← Beranda</a>
+    <h2>Cari artikel</h2>
+    <form action="/pencarian/" method="get">
+      <input
+        id="page-search"
+        type="search"
+        name="q"
+        aria-label="Kata kunci"
+        placeholder="Cari merek atau topik…"
+      />
+    </form>
+    <div id="page-results">
+      <ArticleList articles={articles} categoryNames={categoryNames} />
+    </div>
+    <p id="page-empty" hidden>
+      Belum ada artikel. Coba topik lain atau kembali ke
+      <a href="/"><u>beranda</u></a>.
+    </p>
+  </article>
+</BaseLayout>

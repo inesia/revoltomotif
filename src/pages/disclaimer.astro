@@ -1,0 +1,58 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { siteConfig } from "../config/site";
+
+const description =
+  "Disclaimer Revolt Otomotif: naskah contoh, batas tanggung jawab, merek pihak ketiga, dan tautan Instagram.";
+---
+
+<BaseLayout title="Disclaimer — Revolt Otomotif" description={description}>
+  <article>
+    <a href="/">← Beranda</a>
+    <h1>Disclaimer</h1>
+    <p>
+      Situs {siteConfig.name} masih dalam tahap pratinjau pembaca. Sebagian
+      tulisan yang tayang adalah naskah contoh untuk menguji tampilan, rubrik,
+      dan alur baca. Naskah contoh tidak dimaksudkan sebagai laporan final.
+    </p>
+    <h2>Bukan saran pembelian atau hukum</h2>
+    <p>
+      Ulasan, perbandingan, dan catatan lapangan membantu pembaca memahami
+      konteks. Tulisan di situs ini bukan saran pembelian, pembiayaan,
+      asuransi, atau pendapat hukum. Keputusan memakai kendaraan tetap ada
+      pada pembaca, termasuk pemeriksaan kondisi unit dan aturan yang berlaku.
+    </p>
+    <h2>Merek dan pihak ketiga</h2>
+    <p>
+      Nama merek, model, dan logo yang disebut adalah milik pemegangnya
+      masing-masing. Penyebutan itu untuk keperluan liputan dan identifikasi,
+      bukan bentuk dukungan resmi, kecuali dinyatakan lain.
+    </p>
+    <h2>Sampul Instagram</h2>
+    <p>
+      Banyak sampul artikel memakai berkas yang sama dengan unggahan Instagram{" "}
+      <a href={siteConfig.instagramUrl} target="_blank" rel="noopener">{siteConfig.instagramHandle}</a>.
+      Tulisan di situs ini mengurai detail editorialnya. Instagram tetap menjadi
+      kanal percakapan utama.
+    </p>
+    <h2>Tautan luar</h2>
+    <p>
+      Tautan ke situs atau akun lain, termasuk Instagram, berada di luar
+      kendali redaksi. Revolt Otomotif tidak bertanggung jawab atas isi atau
+      kebijakan layanan pihak ketiga.
+    </p>
+    <h2>Keselamatan</h2>
+    <p>
+      Drive Safely Movement mengingatkan pembaca untuk berkendara dengan aman.
+      Liputan kejadian di jalan memisahkan fakta yang terlihat dari dugaan, dan
+      menghindari penyebaran identitas pribadi.
+    </p>
+    <h2>Perubahan</h2>
+    <p>
+      Isi halaman ini dapat diperbarui seiring situs berkembang. Pertanyaan
+      tentang tulisan tertentu dapat disampaikan lewat{" "}
+      <a href="/kontak/">Kontak</a>. Pedoman redaksi ada di{" "}
+      <a href="/pedoman-media-siber/">Pedoman Media Siber</a>.
+    </p>
+  </article>
+</BaseLayout>
