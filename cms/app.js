@@ -87,15 +87,21 @@ for (const button of document.querySelectorAll("[data-tab]")) {
 
 function renderArticleList() {
   const query = $("#article-search").value.trim().toLowerCase();
+  const status = $("#status-filter").value;
   const list = $("#article-list");
   const items = [...state.articles]
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .filter(
       (article) =>
-        !query ||
-        article.title.toLowerCase().includes(query) ||
-        article.slug.includes(query),
+        (status === "all" || article.status === status) &&
+        (!query ||
+          article.title.toLowerCase().includes(query) ||
+          article.slug.includes(query)),
     );
+
+  const published = state.articles.filter((article) => article.status === "published").length;
+  $("#article-count").textContent =
+    `${state.articles.length} artikel · ${published} terbit · ${state.articles.length - published} draf`;
 
   list.replaceChildren(
     ...items.map((article) => {
@@ -123,6 +129,7 @@ function renderArticleList() {
 }
 
 $("#article-search").addEventListener("input", renderArticleList);
+$("#status-filter").addEventListener("change", renderArticleList);
 
 /* ---------- Editor ---------- */
 
@@ -211,8 +218,8 @@ function loadArticle(id) {
 
   $("#form-error").hidden = true;
   $("#cover-upload").value = "";
-  updateDerived();
   savedSnapshot = JSON.stringify(readForm());
+  updateDerived();
   renderArticleList();
 }
 
@@ -266,6 +273,7 @@ function setCount(node, length, range) {
 function updateDerived() {
   const data = readForm();
   $("#content-count").textContent = String(data.content.length);
+  $("#dirty-flag").hidden = JSON.stringify(data) === savedSnapshot;
 
   setCount($("#seo-title-count"), data.seo.title.length, SEO_TITLE);
   setCount($("#seo-desc-count"), data.seo.description.length, SEO_DESC);
@@ -559,7 +567,7 @@ $("#topic-form").addEventListener("submit", async (event) => {
 
 async function start() {
   try {
-    await api("/state");
+    state = await api("/state");
     loadArticle(state.articles.find((article) => article.featured)?.id ?? state.articles[0]?.id ?? null);
   } catch (err) {
     toast(err.message, true);

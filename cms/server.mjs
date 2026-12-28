@@ -3,6 +3,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -350,6 +351,14 @@ function sendFile(res, path, type) {
   res.statusCode = 200;
   res.setHeader("Content-Type", type);
   res.setHeader("Cache-Control", "no-store");
+  if (type.startsWith("text/html")) {
+    const version = (name) => Math.floor(statSync(join(cmsDir, name)).mtimeMs);
+    const html = readFileSync(path, "utf8")
+      .replace('"./app.js"', `"./app.js?v=${version("app.js")}"`)
+      .replace('"./style.css"', `"./style.css?v=${version("style.css")}"`);
+    res.end(html);
+    return;
+  }
   res.end(readFileSync(path));
 }
 
