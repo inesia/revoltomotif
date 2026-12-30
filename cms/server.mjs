@@ -35,6 +35,8 @@ const supabaseUmdPath = join(
   "supabase.js",
 );
 
+const editorBundlePath = join(cmsDir, "vendor", "editor.js");
+
 function readEnvFile() {
   const envPath = join(root, ".env");
   const values = {};
@@ -420,6 +422,7 @@ const uiFiles = {
   "/app.js": [join(cmsDir, "app.js"), "text/javascript; charset=utf-8"],
   "/style.css": [join(cmsDir, "style.css"), "text/css; charset=utf-8"],
   "/vendor/supabase.js": [supabaseUmdPath, "text/javascript; charset=utf-8"],
+  "/vendor/editor.js": [editorBundlePath, "text/javascript; charset=utf-8"],
 };
 
 async function handleApi(req, res, pathname) {
@@ -539,6 +542,9 @@ export function revoltCmsBuild() {
         copyFileSync(join(cmsDir, "app.js"), join(outCms, "app.js"));
         copyFileSync(join(cmsDir, "style.css"), join(outCms, "style.css"));
         copyFileSync(supabaseUmdPath, join(outCms, "vendor", "supabase.js"));
+        if (existsSync(editorBundlePath)) {
+          copyFileSync(editorBundlePath, join(outCms, "vendor", "editor.js"));
+        }
         writeFileSync(
           join(outCms, "config.json"),
           `${JSON.stringify(getSupabasePublicConfig(), null, 2)}\n`,

@@ -3,6 +3,7 @@ import type { GetStaticPaths } from "astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import CoverImage from "../../components/CoverImage.astro";
 import ArticleList from "../../components/ArticleList.astro";
+import RichText from "../../components/RichText.astro";
 import SocialBanner from "../../components/SocialBanner.astro";
 import { articleService } from "../../services/article-service";
 import { siteConfig } from "../../config/site";
@@ -34,18 +35,95 @@ const rawBody =
     ? article.content.slice(1)
     : article.content;
 
-const blocks = rawBody.map((entry) => {
-  const trimmed = entry.trim();
-  if (trimmed.startsWith("## ")) {
-    const text = trimmed.slice(3).trim();
-    return { type: "heading" as const, text, id: slugify(text) };
-  }
-  return { type: "paragraph" as const, text: trimmed };
-});
+type ImageItem = { src: string; alt: string };
 
-const headings = blocks.filter((block) => block.type === "heading");
+function isSafeImageSrc(raw: string): boolean {
+  const src = raw.trim();
+  if (!src) return false;
+  if (src.startsWith("/") && !src.startsWith("//")) return true;
+  try {
+    const parsed = new URL(src);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function parseImageLine(line: string): ImageItem | null {
+  const match = line.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+  if (!match) return null;
+  const src = (match[2] ?? "").trim();
+  if (!isSafeImageSrc(src)) return null;
+  return { alt: (match[1] ?? "").trim(), src };
+}
+
+type BodyBlock =
+  | { type: "h2"; text: string; id: string }
+  | { type: "h3"; text: string; id: string }
+  | { type: "quote"; text: string }
+  | { type: "ul"; items: string[] }
+  | { type: "ol"; items: string[] }
+  | { type: "image"; image: ImageItem }
+  | { type: "carousel"; items: ImageItem[] }
+  | { type: "p"; text: string };
+
+const blocks: BodyBlock[] = [];
+for (let i = 0; i < rawBody.length; i += 1) {
+  const trimmed = (rawBody[i] ?? "").trim();
+  if (!trimmed) continue;
+  if (trimmed === ":::carousel") {
+    const items: ImageItem[] = [];
+    i += 1;
+    while (i < rawBody.length && (rawBody[i] ?? "").trim() !== ":::") {
+      const parsed = parseImageLine((rawBody[i] ?? "").trim());
+      if (parsed) items.push(parsed);
+      i += 1;
+    }
+    if (items.length >= 2) {
+      blocks.push({ type: "carousel", items });
+    } else if (items[0]) {
+      blocks.push({ type: "image", image: items[0] });
+    }
+  } else if (trimmed.startsWith("## ")) {
+    const text = trimmed.slice(3).trim();
+    blocks.push({ type: "h2", text, id: slugify(text) });
+  } else if (trimmed.startsWith("### ")) {
+    const text = trimmed.slice(4).trim();
+    blocks.push({ type: "h3", text, id: slugify(text) });
+  } else if (trimmed.startsWith("> ")) {
+    blocks.push({ type: "quote", text: trimmed.slice(2).trim() });
+  } else if (trimmed.startsWith("- ")) {
+    const items: string[] = [];
+    while (i < rawBody.length && (rawBody[i] ?? "").trim().startsWith("- ")) {
+      items.push((rawBody[i] ?? "").trim().slice(2).trim());
+      i += 1;
+    }
+    i -= 1;
+    blocks.push({ type: "ul", items });
+  } else if (/^\d+\.\s+/.test(trimmed)) {
+    const items: string[] = [];
+    while (i < rawBody.length && /^\d+\.\s+/.test((rawBody[i] ?? "").trim())) {
+      items.push((rawBody[i] ?? "").trim().replace(/^\d+\.\s+/, ""));
+      i += 1;
+    }
+    i -= 1;
+    blocks.push({ type: "ol", items });
+  } else {
+    const image = parseImageLine(trimmed);
+    if (image) blocks.push({ type: "image", image });
+    else blocks.push({ type: "p", text: trimmed });
+  }
+}
+
+const headings = blocks.filter(
+  (block): block is { type: "h2"; text: string; id: string } =>
+    block.type === "h2",
+);
 const wordCount = blocks
-  .map((block) => block.text)
+  .map((block) => {
+    if (block.type === "image" || block.type === "carousel") return "";
+    return "items" in block ? block.items.join(" ") : block.text;
+  })
   .join(" ")
   .split(/\s+/)
   .filter(Boolean).length;
@@ -156,15 +234,83 @@ const jsonLd = buildArticleNodes({
             }
 
             <div class="story-body">
-              {blocks.map((block) =>
-                block.type === "heading" ? (
-                  <h2 id={block.id} class="story-subhead">
-                    {block.text}
-                  </h2>
-                ) : (
-                  <p>{block.text}</p>
-                ),
-              )}
+              {blocks.map((block) => {
+                if (block.type === "h2") {
+                  return (
+                    <h2 id={block.id} class="story-subhead">
+                      {block.text}
+                    </h2>
+                  );
+                }
+                if (block.type === "h3") {
+                  return (
+                    <h3 id={block.id} class="story-subhead-sm">
+                      {block.text}
+                    </h3>
+                  );
+                }
+                if (block.type === "quote") {
+                  return (
+                    <blockquote class="story-quote">
+                      <RichText text={block.text} />
+                    </blockquote>
+                  );
+                }
+                if (block.type === "ul") {
+                  return (
+                    <ul>
+                      {block.items.map((item) => (
+                        <li>
+                          <RichText text={item} />
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                }
+                if (block.type === "ol") {
+                  return (
+                    <ol>
+                      {block.items.map((item) => (
+                        <li>
+                          <RichText text={item} />
+                        </li>
+                      ))}
+                    </ol>
+                  );
+                }
+                if (block.type === "image") {
+                  return (
+                    <figure class="story-figure">
+                      <img src={block.image.src} alt={block.image.alt} loading="lazy" decoding="async" />
+                      {block.image.alt ? <figcaption>{block.image.alt}</figcaption> : null}
+                    </figure>
+                  );
+                }
+                if (block.type === "carousel") {
+                  return (
+                    <div class="story-carousel" role="region" aria-label="Galeri foto">
+                      <div class="carousel-track">
+                        {block.items.map((item) => (
+                          <figure class="carousel-slide">
+                            <img src={item.src} alt={item.alt} loading="lazy" decoding="async" />
+                            {item.alt ? <figcaption>{item.alt}</figcaption> : null}
+                          </figure>
+                        ))}
+                      </div>
+                      <div class="carousel-nav">
+                        <button type="button" class="carousel-btn" data-carousel="prev" aria-label="Foto sebelumnya">←</button>
+                        <span class="carousel-counter">1 / {block.items.length}</span>
+                        <button type="button" class="carousel-btn" data-carousel="next" aria-label="Foto berikutnya">→</button>
+                      </div>
+                    </div>
+                  );
+                }
+                return (
+                  <p>
+                    <RichText text={block.text} />
+                  </p>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -241,15 +387,83 @@ const jsonLd = buildArticleNodes({
           }
 
           <div class="story-body">
-            {blocks.map((block) =>
-              block.type === "heading" ? (
-                <h2 id={block.id} class="story-subhead">
-                  {block.text}
-                </h2>
-              ) : (
-                <p>{block.text}</p>
-              ),
-            )}
+            {blocks.map((block) => {
+              if (block.type === "h2") {
+                return (
+                  <h2 id={block.id} class="story-subhead">
+                    {block.text}
+                  </h2>
+                );
+              }
+              if (block.type === "h3") {
+                return (
+                  <h3 id={block.id} class="story-subhead-sm">
+                    {block.text}
+                  </h3>
+                );
+              }
+              if (block.type === "quote") {
+                return (
+                  <blockquote class="story-quote">
+                    <RichText text={block.text} />
+                  </blockquote>
+                );
+              }
+              if (block.type === "ul") {
+                return (
+                  <ul>
+                    {block.items.map((item) => (
+                      <li>
+                        <RichText text={item} />
+                      </li>
+                    ))}
+                  </ul>
+                );
+              }
+              if (block.type === "ol") {
+                return (
+                  <ol>
+                    {block.items.map((item) => (
+                      <li>
+                        <RichText text={item} />
+                      </li>
+                    ))}
+                  </ol>
+                );
+              }
+              if (block.type === "image") {
+                return (
+                  <figure class="story-figure">
+                    <img src={block.image.src} alt={block.image.alt} loading="lazy" decoding="async" />
+                    {block.image.alt ? <figcaption>{block.image.alt}</figcaption> : null}
+                  </figure>
+                );
+              }
+              if (block.type === "carousel") {
+                return (
+                  <div class="story-carousel" role="region" aria-label="Galeri foto">
+                    <div class="carousel-track">
+                      {block.items.map((item) => (
+                        <figure class="carousel-slide">
+                          <img src={item.src} alt={item.alt} loading="lazy" decoding="async" />
+                          {item.alt ? <figcaption>{item.alt}</figcaption> : null}
+                        </figure>
+                      ))}
+                    </div>
+                    <div class="carousel-nav">
+                      <button type="button" class="carousel-btn" data-carousel="prev" aria-label="Foto sebelumnya">←</button>
+                      <span class="carousel-counter">1 / {block.items.length}</span>
+                      <button type="button" class="carousel-btn" data-carousel="next" aria-label="Foto berikutnya">→</button>
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <p>
+                  <RichText text={block.text} />
+                </p>
+              );
+            })}
           </div>
         </>
       )

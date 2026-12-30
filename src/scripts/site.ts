@@ -52,3 +52,29 @@ if (pageSearch && pageResults) {
   pageSearch.addEventListener("input", filterPage);
   filterPage();
 }
+
+document.querySelectorAll<HTMLElement>(".story-carousel").forEach((carousel) => {
+  const track = carousel.querySelector<HTMLElement>(".carousel-track");
+  const counter = carousel.querySelector<HTMLElement>(".carousel-counter");
+  const slides = carousel.querySelectorAll<HTMLElement>(".carousel-slide");
+  if (!track || !slides.length) return;
+
+  const updateCounter = () => {
+    if (!counter) return;
+    const width = track.clientWidth || 1;
+    const index = Math.min(
+      slides.length,
+      Math.max(1, Math.round(track.scrollLeft / width) + 1),
+    );
+    counter.textContent = `${index} / ${slides.length}`;
+  };
+
+  carousel.querySelector('[data-carousel="prev"]')?.addEventListener("click", () => {
+    track.scrollBy({ left: -track.clientWidth, behavior: "smooth" });
+  });
+  carousel.querySelector('[data-carousel="next"]')?.addEventListener("click", () => {
+    track.scrollBy({ left: track.clientWidth, behavior: "smooth" });
+  });
+  track.addEventListener("scroll", updateCounter, { passive: true });
+  updateCounter();
+});

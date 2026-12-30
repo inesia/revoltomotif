@@ -66,34 +66,60 @@
       <div class="content">
         <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+        <!-- ARTICLES PANEL: TABLE INDEX + FULL-WIDTH EDITOR -->
         <section id="panel-articles" class="panel">
-          <div class="list-pane">
-            <div class="list-head">
-              <div>
-                <h2>Artikel</h2>
-                <small id="article-count"></small>
+          <!-- View 1: Table List -->
+          <div id="articles-index-view" class="page">
+            <div class="index-body">
+              <div class="page-head">
+                <div>
+                  <h1>Artikel</h1>
+                  <p id="article-count" class="muted"></p>
+                </div>
+                <button type="button" id="new-article" class="btn btn-primary">+ Artikel Baru</button>
               </div>
-              <button type="button" id="new-article" class="btn btn-primary">+ Baru</button>
+
+              <div class="toolbar">
+                <input type="search" id="article-search" placeholder="Cari judul atau slug…" aria-label="Cari artikel" />
+                <select id="status-filter" aria-label="Filter status">
+                  <option value="all">Semua status</option>
+                  <option value="published">Terbit</option>
+                  <option value="draft">Draf</option>
+                </select>
+                <select id="category-filter" aria-label="Filter rubrik">
+                  <option value="all">Semua rubrik</option>
+                </select>
+              </div>
+
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th class="col-cover">Sampul</th>
+                      <th>Judul</th>
+                      <th class="col-cat">Rubrik</th>
+                      <th class="col-status">Status</th>
+                      <th class="col-date">Tanggal</th>
+                      <th class="col-score">SEO/GEO</th>
+                    </tr>
+                  </thead>
+                  <tbody id="article-table-body"></tbody>
+                </table>
+                <p id="article-empty" class="table-empty" hidden>Tidak ada artikel yang cocok dengan filter.</p>
+              </div>
             </div>
-            <div class="list-tools">
-              <input type="search" id="article-search" placeholder="Cari judul atau slug" aria-label="Cari artikel" />
-              <select id="status-filter" aria-label="Filter status">
-                <option value="all">Semua status</option>
-                <option value="published">Terbit</option>
-                <option value="draft">Draf</option>
-              </select>
-            </div>
-            <ul id="article-list" class="article-list"></ul>
           </div>
 
-          <form id="article-form" class="editor" novalidate>
+          <!-- View 2: Full-Width Focus Editor -->
+          <form id="article-form" class="editor" novalidate hidden>
             <div class="editor-bar">
               <div class="editor-bar-title">
+                <button type="button" id="back-to-list" class="btn btn-small">← Artikel</button>
                 <h1 id="editor-title">Artikel baru</h1>
                 <span id="dirty-flag" class="dirty" hidden>Belum disimpan</span>
               </div>
               <div class="editor-actions">
-                <a id="preview-link" class="btn" target="_blank" rel="noopener" hidden>Pratinjau ↗</a>
+                <a id="preview-link" class="btn" target="_blank" rel="noopener" hidden>Lihat live ↗</a>
                 <button type="button" id="delete-article" class="btn btn-danger-outline" hidden>Hapus</button>
                 <button type="submit" class="btn btn-primary">Simpan</button>
               </div>
@@ -102,75 +128,133 @@
             <p id="form-error" class="form-error" role="alert" hidden></p>
 
             <div class="editor-grid">
-              <div class="stack">
-                <section class="card">
-                  <h3>Konten</h3>
+              <div class="editor-main">
+                <div class="subtabs" role="tablist" aria-label="Bagian editor">
+                  <button type="button" role="tab" data-editor-tab="write" aria-selected="true">Naskah</button>
+                  <button type="button" role="tab" data-editor-tab="geo" aria-selected="false">GEO &amp; FAQ</button>
+                  <button type="button" role="tab" data-editor-tab="seo" aria-selected="false">SEO &amp; SERP</button>
+                </div>
+
+                <!-- Subtab 1: Naskah -->
+                <section id="etab-write" class="card editor-section">
                   <label class="field">
                     <span>Judul</span>
-                    <input name="title" required />
+                    <input name="title" class="input-title" placeholder="Tulis judul artikel yang jelas dan menarik" required />
                   </label>
+
                   <div class="field">
                     <span>Slug URL</span>
                     <div class="inline">
-                      <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" />
+                      <input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="contoh-slug-artikel" />
                       <button type="button" id="slug-from-title" class="btn btn-small">Dari judul</button>
                     </div>
                     <small id="slug-help">ID permanen dibuat dari slug saat artikel pertama disimpan.</small>
                   </div>
-                  <label class="field">
-                    <span>Ringkasan</span>
-                    <textarea name="excerpt" rows="3" required></textarea>
-                    <small>Tampil di kartu artikel dan sebagai paragraf pembuka.</small>
-                  </label>
-                  <label class="field">
-                    <span>Isi naskah</span>
-                    <textarea name="content" rows="16" required></textarea>
-                    <small>Pisahkan paragraf dengan satu baris kosong. Awali baris dengan <code>## </code> untuk subjudul H2. <b id="content-count">0</b> blok.</small>
-                  </label>
-                </section>
 
-                <section class="card">
-                  <h3>GEO &amp; FAQ (Opsional)</h3>
                   <label class="field">
-                    <span>Poin utama (Key Takeaways)</span>
-                    <textarea name="keyTakeaways" rows="4" placeholder="Tulis satu poin utama per baris untuk ringkasan cepat &amp; kutipan AI (GEO)."></textarea>
-                    <small>Satu baris = satu poin di kotak <b>POIN UTAMA</b> artikel.</small>
+                    <span>Ringkasan (Lead)</span>
+                    <textarea name="excerpt" rows="3" placeholder="Ringkasan singkat yang tampil di kartu artikel dan paragraf pembuka." required></textarea>
                   </label>
+
                   <div class="field">
-                    <span>Pertanyaan Umum (FAQ · Schema FAQPage)</span>
-                    <div id="faq-editor" class="faq-editor"></div>
-                    <button type="button" id="faq-add" class="btn btn-small">+ Tambah FAQ</button>
+                    <div class="textarea-head">
+                      <span>Isi naskah</span>
+                      <span id="write-stats" class="muted-sm">0 kata · 1 mnt baca</span>
+                    </div>
+                    <div class="tiptap-shell">
+                      <div class="tiptap-toolbar" role="toolbar" aria-label="Format naskah">
+                        <button type="button" data-cmd="bold" title="Tebal (Ctrl+B)" aria-label="Tebal"><b>B</b></button>
+                        <button type="button" data-cmd="italic" title="Miring (Ctrl+I)" aria-label="Miring"><i>I</i></button>
+                        <span class="toolbar-sep" aria-hidden="true"></span>
+                        <button type="button" data-cmd="h2" title="Subjudul H2">H2</button>
+                        <button type="button" data-cmd="h3" title="Subjudul H3">H3</button>
+                        <span class="toolbar-sep" aria-hidden="true"></span>
+                        <button type="button" data-cmd="bulletList" title="Daftar poin">• List</button>
+                        <button type="button" data-cmd="orderedList" title="Daftar bernomor">1. List</button>
+                        <button type="button" data-cmd="blockquote" title="Kutipan">“”</button>
+                        <button type="button" data-cmd="link" title="Tautan (https:// atau /)">Link</button>
+                        <span class="toolbar-sep" aria-hidden="true"></span>
+                        <button type="button" data-cmd="image" title="Sisipkan 1 gambar">+ Gambar</button>
+                        <button type="button" data-cmd="carousel" title="Sisipkan galeri / carousel">+ Galeri</button>
+                        <span class="toolbar-sep" aria-hidden="true"></span>
+                        <button type="button" data-cmd="undo" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">↶</button>
+                        <button type="button" data-cmd="redo" title="Ulangi (Ctrl+Y)" aria-label="Ulangi">↷</button>
+                      </div>
+                      <div id="content-editor" class="tiptap-area"></div>
+                    </div>
+                    <small><b id="content-count">0</b> blok · Output terstruktur aman tanpa HTML mentah.</small>
                   </div>
                 </section>
 
-                <section class="card">
-                  <h3>SEO</h3>
-                  <div class="seo-grid">
-                    <div class="stack-sm">
-                      <label class="field">
-                        <span>Judul SEO <b id="seo-title-count" class="count"></b></span>
-                        <input name="seoTitle" required />
-                      </label>
-                      <label class="field">
-                        <span>Deskripsi SEO <b id="seo-desc-count" class="count"></b></span>
-                        <textarea name="seoDescription" rows="3" required></textarea>
-                      </label>
-                      <button type="button" id="seo-fill" class="btn btn-small">Isi dari judul dan ringkasan</button>
+                <!-- Subtab 2: GEO & FAQ -->
+                <section id="etab-geo" class="card editor-section" hidden>
+                  <div>
+                    <h3>Optimasi GEO &amp; FAQ</h3>
+                    <p class="hint">Membantu mesin pencari AI (ChatGPT, Perplexity, Gemini, AI Overview) memahami dan mengutip artikel dengan akurat.</p>
+                  </div>
+
+                  <label class="field">
+                    <span>Poin utama (Key Takeaways)</span>
+                    <textarea name="keyTakeaways" rows="5" placeholder="Tulis satu poin utama per baris. Minimal 3 poin sangat disarankan."></textarea>
+                    <small>Satu baris = satu poin di kotak <b>POIN UTAMA</b> di awal artikel.</small>
+                  </label>
+
+                  <div class="field">
+                    <div class="textarea-head">
+                      <span>Pertanyaan Umum (FAQ · Schema FAQPage)</span>
+                      <button type="button" id="faq-add" class="btn btn-small">+ Tambah FAQ</button>
                     </div>
-                    <div class="stack-sm">
-                      <p class="label">Pratinjau hasil Google</p>
-                      <div class="serp">
-                        <span id="serp-url" class="serp-url"></span>
-                        <span id="serp-title" class="serp-title"></span>
-                        <span id="serp-desc" class="serp-desc"></span>
-                      </div>
-                      <ul id="seo-checks" class="checks"></ul>
+                    <div id="faq-editor" class="faq-editor"></div>
+                    <small class="hint">Minimal 3 pasangan tanya-jawab membantu artikel muncul sebagai rich snippet &amp; kutipan AI.</small>
+                  </div>
+                </section>
+
+                <!-- Subtab 3: SEO & SERP -->
+                <section id="etab-seo" class="card editor-section" hidden>
+                  <div class="textarea-head">
+                    <h3>Pengaturan SEO &amp; Pratinjau Google</h3>
+                    <button type="button" id="seo-fill" class="btn btn-small">Isi otomatis dari judul &amp; ringkasan</button>
+                  </div>
+
+                  <label class="field">
+                    <span>Judul SEO <b id="seo-title-count" class="count"></b></span>
+                    <input name="seoTitle" required />
+                  </label>
+
+                  <label class="field">
+                    <span>Deskripsi SEO <b id="seo-desc-count" class="count"></b></span>
+                    <textarea name="seoDescription" rows="3" required></textarea>
+                  </label>
+
+                  <div class="serp-box">
+                    <p class="label">Pratinjau hasil Google</p>
+                    <div class="serp">
+                      <span id="serp-url" class="serp-url"></span>
+                      <span id="serp-title" class="serp-title"></span>
+                      <span id="serp-desc" class="serp-desc"></span>
                     </div>
+                  </div>
+
+                  <div>
+                    <p class="label" style="margin-bottom: 8px;">Daftar cek SEO &amp; GEO</p>
+                    <ul id="seo-checks" class="checks"></ul>
                   </div>
                 </section>
               </div>
 
-              <div class="stack">
+              <!-- Right Inspector Sidebar -->
+              <aside class="editor-side">
+                <section class="card score-card">
+                  <div class="score-head">
+                    <h3>Skor SEO &amp; GEO</h3>
+                    <strong id="score-label">0/10</strong>
+                  </div>
+                  <div class="progress-track" aria-hidden="true">
+                    <div id="score-bar" class="progress-fill" style="width: 0%;"></div>
+                  </div>
+                  <small id="score-hint" class="muted-sm">Lengkapi daftar cek di tab SEO &amp; SERP dan GEO &amp; FAQ.</small>
+                </section>
+
                 <section class="card">
                   <h3>Penerbitan</h3>
                   <label class="field">
@@ -202,6 +286,10 @@
                   </label>
                   <div class="field">
                     <span>Topik</span>
+                    <div class="topic-picker">
+                      <input type="search" id="topic-search" placeholder="Cari atau tambah topik…" aria-label="Cari topik" autocomplete="off" />
+                      <button type="button" id="topic-inline-add" class="btn btn-small" hidden>+ Tambah</button>
+                    </div>
                     <div id="tag-options" class="tag-options"></div>
                   </div>
                 </section>
@@ -209,31 +297,34 @@
                 <section class="card">
                   <h3>Gambar sampul</h3>
                   <img id="cover-preview" class="cover-preview" alt="" hidden />
-                  <label class="field">
-                    <span>Pilih gambar</span>
-                    <select name="coverImage" id="cover-select"></select>
+                  <p id="upload-meta" class="upload-meta" hidden></p>
+                  <label class="dropzone" id="cover-dropzone" for="cover-upload">
+                    <input type="file" id="cover-upload" accept="image/webp,image/png,image/jpeg,image/avif" hidden />
+                    <span class="dropzone-icon" aria-hidden="true">↑</span>
+                    <strong>Tarik &amp; lepas gambar, atau klik pilih</strong>
+                    <small>JPG, PNG, WEBP, AVIF · Otomatis dikonversi ke WebP (maks. 5 MB)</small>
                   </label>
-                  <label class="field">
-                    <span>Unggah gambar baru</span>
-                    <input type="file" id="cover-upload" accept=".webp,.png,.jpg,.jpeg,.avif" />
-                    <small>WEBP, PNG, JPG, atau AVIF. Maksimal 5 MB.</small>
-                  </label>
+                  <input type="hidden" name="coverImage" id="cover-select" />
+                  <button type="button" id="open-gallery" class="btn">Pilih dari galeri…</button>
+                  <small id="cover-filename" class="muted-sm" hidden></small>
                   <div class="field">
                     <span>Gaya sampul</span>
-                    <label class="check"><input type="radio" name="coverKind" value="instagram" /> <span>Instagram (4:5)</span></label>
-                    <label class="check"><input type="radio" name="coverKind" value="manga" /> <span>Ilustrasi manga</span></label>
+                    <div class="radio-row">
+                      <label class="check"><input type="radio" name="coverKind" value="instagram" /> <span>Instagram (3:4)</span></label>
+                      <label class="check"><input type="radio" name="coverKind" value="manga" /> <span>Manga (16:9)</span></label>
+                    </div>
                   </div>
                   <label class="field">
-                    <span>Teks alternatif</span>
+                    <span>Teks alternatif (Alt)</span>
                     <input name="imageAlt" required />
-                    <small>Jelaskan isi gambar untuk pembaca layar dan SEO.</small>
                   </label>
                 </section>
-              </div>
+              </aside>
             </div>
           </form>
         </section>
 
+        <!-- HOMEPAGE CURATION PANEL -->
         <section id="panel-homepage" class="panel page" hidden>
           <form id="homepage-form" class="page-body">
             <div class="page-head">
@@ -247,15 +338,18 @@
               <label class="field">
                 <span>Headline utama</span>
                 <select name="featuredId" id="featured-select"></select>
+                <small id="featured-warn" class="warn-text" hidden></small>
               </label>
               <label class="field">
                 <span>Banner Drive Safely Movement</span>
                 <select name="driveSafelyId" id="drive-select"></select>
+                <small id="drive-warn" class="warn-text" hidden></small>
               </label>
             </section>
             <section class="card">
-              <h3>Kabar terbaru</h3>
-              <p class="hint">Urutan di sini adalah urutan tampil. Hanya artikel berstatus terbit yang muncul di situs.</p>
+              <h3>Urutan prioritas Feed</h3>
+              <p class="hint">Urutan di sini tampil paling atas di bagian Feed. Hanya artikel berstatus terbit yang muncul di situs.</p>
+              <p id="latest-warn" class="warn-text" hidden></p>
               <ol id="latest-list" class="rows"></ol>
               <div class="inline">
                 <select id="latest-add" aria-label="Artikel yang ditambahkan"></select>
@@ -265,12 +359,13 @@
           </form>
         </section>
 
+        <!-- TOPICS PANEL -->
         <section id="panel-topics" class="panel page" hidden>
           <div class="page-body">
             <div class="page-head">
               <div>
                 <h1>Topik</h1>
-                <p>Label untuk mengelompokkan artikel.</p>
+                <p>Label untuk mengelompokkan artikel dan halaman kanal topik.</p>
               </div>
             </div>
             <section class="card">
@@ -289,7 +384,46 @@
       </div>
     </div>
 
+    <dialog id="gallery-modal" class="gallery-modal" aria-labelledby="gallery-title">
+      <div class="gallery-head">
+        <div>
+          <h2 id="gallery-title">Pilih gambar sampul</h2>
+          <small id="gallery-count" class="muted-sm"></small>
+        </div>
+        <button type="button" id="close-gallery" class="btn btn-small" aria-label="Tutup galeri">Tutup ×</button>
+      </div>
+      <div class="gallery-tools">
+        <input type="search" id="gallery-search" placeholder="Cari nama file…" aria-label="Cari gambar di galeri" />
+      </div>
+      <div id="gallery-grid" class="gallery-grid"></div>
+      <p id="gallery-empty" class="table-empty" hidden>Tidak ada gambar yang cocok.</p>
+    </dialog>
+
+    <dialog id="body-gallery-modal" class="gallery-modal" aria-labelledby="body-gallery-title">
+      <div class="gallery-head">
+        <div>
+          <h2 id="body-gallery-title">Sisipkan Galeri / Carousel</h2>
+          <small class="muted-sm">Pilih beberapa gambar, atur urutan, lalu pilih tampilan.</small>
+        </div>
+        <button type="button" id="close-body-gallery" class="btn btn-small" aria-label="Tutup">Tutup ×</button>
+      </div>
+      <div class="gallery-tools inline">
+        <input type="search" id="body-gallery-search" placeholder="Cari nama file…" aria-label="Cari gambar" />
+        <label class="check" style="white-space: nowrap;">
+          <input type="checkbox" id="body-gallery-as-carousel" checked />
+          <span>Jadikan Carousel</span>
+        </label>
+      </div>
+      <div id="body-gallery-selected" class="selected-queue" hidden></div>
+      <div id="body-gallery-grid" class="gallery-grid"></div>
+      <div class="gallery-foot">
+        <small id="body-gallery-count" class="muted-sm">0 gambar dipilih</small>
+        <button type="button" id="insert-body-gallery" class="btn btn-primary" disabled>Sisipkan ke naskah</button>
+      </div>
+    </dialog>
+
     <script src="./vendor/supabase.js"></script>
+    <script src="./vendor/editor.js"></script>
     <script type="module" src="./app.js"></script>
   </body>
 </html>

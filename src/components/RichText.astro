@@ -1,0 +1,73 @@
+---
+interface Props {
+  text: string;
+}
+
+type Segment =
+  | { kind: "text"; value: string }
+  | { kind: "bold"; value: string }
+  | { kind: "italic"; value: string }
+  | { kind: "link"; value: string; href: string };
+
+function isSafeHref(raw: string): boolean {
+  const href = raw.trim();
+  if (!href) return false;
+  if (href.startsWith("/") && !href.startsWith("//")) return true;
+  try {
+    const parsed = new URL(href);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function parseInline(input: string): Segment[] {
+  const segments: Segment[] = [];
+  const pattern = /(\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(input)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push({ kind: "text", value: input.slice(lastIndex, match.index) });
+    }
+    if (match[2] && match[3] && isSafeHref(match[3])) {
+      segments.push({ kind: "link", value: match[2], href: match[3].trim() });
+    } else if (match[4]) {
+      segments.push({ kind: "bold", value: match[4] });
+    } else if (match[5]) {
+      segments.push({ kind: "italic", value: match[5] });
+    } else {
+      segments.push({ kind: "text", value: match[0] });
+    }
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < input.length) {
+    segments.push({ kind: "text", value: input.slice(lastIndex) });
+  }
+  return segments;
+}
+
+const segments = parseInline(Astro.props.text);
+---
+
+{
+  segments.map((seg) => {
+    if (seg.kind === "bold") return <strong>{seg.value}</strong>;
+    if (seg.kind === "italic") return <em>{seg.value}</em>;
+    if (seg.kind === "link") {
+      const isExternal = /^https?:\/\//i.test(seg.href);
+      return (
+        <a
+          href={seg.href}
+          target={isExternal ? "_blank" : undefined}
+          rel={isExternal ? "noopener noreferrer" : undefined}
+        >
+          {seg.value}
+        </a>
+      );
+    }
+    return seg.value;
+  })
+}

@@ -10,12 +10,16 @@
     "deploy": "wrangler deploy",
     "check": "astro check",
     "typecheck": "astro check",
+    "cms:editor": "node scripts/build-cms-editor.mjs",
     "db:seed-sql": "node scripts/generate-supabase-seed.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
     "@supabase/supabase-js": "^2.121.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-link": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
     "astro": "^7.3.8",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
