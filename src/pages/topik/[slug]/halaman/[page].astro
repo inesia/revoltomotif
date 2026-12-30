@@ -1,0 +1,78 @@
+---
+import type { GetStaticPaths } from "astro";
+import BaseLayout from "../../../../layouts/BaseLayout.astro";
+import ArticleList from "../../../../components/ArticleList.astro";
+import Pagination from "../../../../components/Pagination.astro";
+import { articleService } from "../../../../services/article-service";
+import { PAGE_SIZE, paginateItems, sortByNewest } from "../../../../lib/pagination";
+import {
+  absoluteUrl,
+  buildBreadcrumbNode,
+  buildCollectionNode,
+  resolveSiteUrl,
+} from "../../../../lib/seo";
+
+export const getStaticPaths = (async () => {
+  const paths = [];
+  for (const topic of articleService.getTopics()) {
+    const allArticles = sortByNewest(
+      await articleService.getArticlesByTopic(topic.slug),
+    );
+    const totalPages = Math.max(1, Math.ceil(allArticles.length / PAGE_SIZE));
+    for (let page = 2; page <= totalPages; page += 1) {
+      paths.push({
+        params: { slug: topic.slug, page: String(page) },
+        props: { topic, page, allArticles },
+      });
+    }
+  }
+  return paths;
+}) satisfies GetStaticPaths;
+
+const { topic, page, allArticles } = Astro.props;
+const basePath = `/topik/${topic.slug}/`;
+const paginated = paginateItems(allArticles, page, basePath);
+const categoryNames = articleService.getCategoryNames();
+const siteUrl = resolveSiteUrl(Astro.site, Astro.url);
+const currentUrl = absoluteUrl(`${basePath}halaman/${page}/`, siteUrl);
+const title = `${topic.label} (Halaman ${page}) — Revolt Otomotif`;
+const description = `Halaman ${page} artikel bertopik ${topic.label} di Revolt Otomotif.`;
+const jsonLd = [
+  buildCollectionNode({
+    name: title,
+    description,
+    url: currentUrl,
+    articles: paginated.items,
+    siteUrl,
+  }),
+  buildBreadcrumbNode([
+    { name: "Beranda", url: absoluteUrl("/", siteUrl) },
+    { name: `#${topic.label}`, url: absoluteUrl(basePath, siteUrl) },
+    { name: `Halaman ${page}`, url: currentUrl },
+  ]),
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  prevUrl={paginated.prevUrl}
+  nextUrl={paginated.nextUrl}
+  jsonLd={jsonLd}
+>
+  <article>
+    <a href="/">← Beranda</a>
+    <h2>{topic.label}</h2>
+    <p class="channel-meta">
+      {paginated.totalItems} artikel · Halaman {paginated.currentPage} dari{" "}
+      {paginated.totalPages}
+    </p>
+    <ArticleList articles={paginated.items} categoryNames={categoryNames} />
+    <Pagination
+      currentPage={paginated.currentPage}
+      totalPages={paginated.totalPages}
+      totalItems={paginated.totalItems}
+      basePath={basePath}
+    />
+  </article>
+</BaseLayout>

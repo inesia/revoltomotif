@@ -1,16 +1,58 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import ArticleList from "../../components/ArticleList.astro";
+import Pagination from "../../components/Pagination.astro";
 import { articleService } from "../../services/article-service";
+import { paginateItems, sortByNewest } from "../../lib/pagination";
+import {
+  absoluteUrl,
+  buildBreadcrumbNode,
+  buildCollectionNode,
+  resolveSiteUrl,
+} from "../../lib/seo";
 
-const articles = await articleService.getPublishedArticles();
+const allArticles = sortByNewest(await articleService.getPublishedArticles());
+const basePath = "/artikel/";
+const paginated = paginateItems(allArticles, 1, basePath);
 const categoryNames = articleService.getCategoryNames();
+const siteUrl = resolveSiteUrl(Astro.site, Astro.url);
+const pageUrl = absoluteUrl(basePath, siteUrl);
+const description =
+  "Indeks lengkap seluruh artikel, analisis, dan liputan otomotif Revolt Otomotif — Dead Press Society.";
+const jsonLd = [
+  buildCollectionNode({
+    name: "Semua artikel — Revolt Otomotif",
+    description,
+    url: pageUrl,
+    articles: paginated.items,
+    siteUrl,
+  }),
+  buildBreadcrumbNode([
+    { name: "Beranda", url: absoluteUrl("/", siteUrl) },
+    { name: "Semua artikel", url: pageUrl },
+  ]),
+];
 ---
 
-<BaseLayout title="Semua artikel — Revolt Otomotif">
+<BaseLayout
+  title="Semua artikel — Revolt Otomotif"
+  description={description}
+  nextUrl={paginated.nextUrl}
+  jsonLd={jsonLd}
+>
   <article>
     <a href="/">← Beranda</a>
     <h2>Semua artikel</h2>
-    <ArticleList articles={articles} categoryNames={categoryNames} />
+    <p class="channel-meta">
+      {paginated.totalItems} artikel terbit · Halaman {paginated.currentPage} dari{" "}
+      {paginated.totalPages}
+    </p>
+    <ArticleList articles={paginated.items} categoryNames={categoryNames} />
+    <Pagination
+      currentPage={paginated.currentPage}
+      totalPages={paginated.totalPages}
+      totalItems={paginated.totalItems}
+      basePath={basePath}
+    />
   </article>
 </BaseLayout>

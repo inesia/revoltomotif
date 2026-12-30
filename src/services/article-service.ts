@@ -51,7 +51,9 @@ export class ArticleService {
     const featured =
       (await this.repository.getById(hp.featuredId)) ??
       (await this.repository.getFeatured());
-    const latest = await this.resolveIds(hp.latestIds);
+    const latest = (await this.resolveIds(hp.latestIds)).filter(
+      (article) => article.id !== featured?.id,
+    );
     const driveSafely = await this.repository.getById(hp.driveSafelyId);
     const shown = new Set(
       [featured?.id, ...latest.map((article) => article.id)].filter(

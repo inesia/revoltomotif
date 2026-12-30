@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { revoltCms, revoltCmsBuild } from "./cms/server.mjs";
 
 export default defineConfig({
+  site: process.env.SITE_URL || "https://revoltomotif.revoltomotif.workers.dev",
   output: "static",
   trailingSlash: "always",
   outDir: "./build",

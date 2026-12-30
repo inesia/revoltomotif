@@ -4,14 +4,26 @@ import type { Category } from "../types/article";
 interface Props {
   current?: string;
   categories: Category[];
+  tagline?: string;
+  instagramUrl?: string;
+  tiktokUrl?: string;
 }
 
-const { current = "", categories } = Astro.props;
+const {
+  current = "",
+  categories,
+  tagline = "Dead Press Society",
+  instagramUrl = "https://www.instagram.com/revoltomotif.id/",
+  tiktokUrl = "https://www.tiktok.com/@revoltomotif.id",
+} = Astro.props;
 ---
 
 <header>
   <div class="wrap bar">
-    <a class="logo" href="/"><i></i>REVOLT<span>OTOMOTIF</span></a>
+    <div class="brand-lockup">
+      <a class="logo" href="/"><i></i>REVOLT<span>OTOMOTIF</span></a>
+      {tagline ? <span class="slogan">{tagline}</span> : null}
+    </div>
     <nav id="nav">
       <a href="/" class:list={[{ active: current === "beranda" }]}>Beranda</a>
       {
@@ -27,9 +39,35 @@ const { current = "", categories } = Astro.props;
       }
     </nav>
     <div class="tools">
-      <button id="find" type="button" aria-label="Cari artikel" title="Cari artikel">
+      <div class="header-socials" aria-label="Media sosial utama">
+        <a
+          class="social-pill"
+          href={instagramUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Instagram Revolt Otomotif"
+        >
+          IG ↗
+        </a>
+        <a
+          class="social-pill"
+          href={tiktokUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="TikTok Revolt Otomotif"
+        >
+          TikTok ↗
+        </a>
+      </div>
+      <a
+        id="find"
+        href="/pencarian/"
+        class:list={[{ active: current === "pencarian" }]}
+        aria-label="Cari artikel"
+        title="Cari artikel"
+      >
         <b class="lens"></b>
-      </button>
+      </a>
       <button id="menu" type="button" aria-label="Menu" title="Menu">☰</button>
     </div>
   </div>

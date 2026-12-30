@@ -7,6 +7,8 @@ export const siteConfig = {
     "Bagian detail editorial dari unggahan Instagram Revolt Otomotif.",
   instagramUrl: "https://www.instagram.com/revoltomotif.id/",
   instagramHandle: "@revoltomotif.id",
+  tiktokUrl: "https://www.tiktok.com/@revoltomotif.id",
+  tiktokHandle: "@revoltomotif.id",
   locale: "id",
   homepage,
 } as const;

@@ -1,35 +1,26 @@
 ---
-import ArticleList from "./ArticleList.astro";
-import type { Article, Category } from "../types/article";
+import type { Category } from "../types/article";
 
 interface Props {
-  articles: Article[];
   categories: Category[];
-  categoryNames: Record<string, string>;
+  instagramUrl: string;
+  instagramHandle: string;
+  tiktokUrl: string;
+  tiktokHandle: string;
 }
 
-const { articles, categories, categoryNames } = Astro.props;
+const {
+  categories,
+  instagramUrl,
+  instagramHandle,
+  tiktokUrl,
+  tiktokHandle,
+} = Astro.props;
 ---
 
 <dialog id="panel">
   <button id="close" type="button" aria-label="Tutup">×</button>
-  <div id="search-panel" hidden>
-    <h2>Cari artikel</h2>
-    <input
-      id="search-field"
-      type="search"
-      aria-label="Kata kunci"
-      placeholder="Cari merek atau topik…"
-    />
-    <div id="results">
-      <ArticleList articles={articles} categoryNames={categoryNames} />
-      <p id="search-empty" hidden>
-        Belum ada artikel. Coba topik lain atau kembali ke
-        <a href="/"><u>beranda</u></a>.
-      </p>
-    </div>
-  </div>
-  <div id="menu-panel" class="menu-panel" hidden>
+  <div id="menu-panel" class="menu-panel">
     <h2>Menu</h2>
     <a href="/">Beranda</a>
     {
@@ -37,6 +28,15 @@ const { articles, categories, categoryNames } = Astro.props;
         <a href={`/kategori/${category.slug}/`}>{category.name}</a>
       ))
     }
+    <a href="/artikel/">Indeks Artikel</a>
     <a href="/pencarian/">Pencarian</a>
+    <div class="menu-socials">
+      <a href={instagramUrl} target="_blank" rel="noopener noreferrer">
+        Instagram · {instagramHandle} ↗
+      </a>
+      <a href={tiktokUrl} target="_blank" rel="noopener noreferrer">
+        TikTok · {tiktokHandle} ↗
+      </a>
+    </div>
   </div>
 </dialog>

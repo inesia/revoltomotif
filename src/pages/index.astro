@@ -2,47 +2,84 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import HomeHero from "../components/HomeHero.astro";
 import ArticleList from "../components/ArticleList.astro";
+import SocialBanner from "../components/SocialBanner.astro";
 import DriveSafelyBanner from "../components/DriveSafelyBanner.astro";
 import { articleService } from "../services/article-service";
 import { siteConfig } from "../config/site";
+import {
+  absoluteUrl,
+  buildCollectionNode,
+  resolveSiteUrl,
+} from "../lib/seo";
 
+const HOME_FEED_LIMIT = 6;
 const { featured, latest, feed, driveSafely } =
   await articleService.getHomepage();
 const categoryNames = articleService.getCategoryNames();
+const feedArticles = [...latest, ...feed];
+const visibleFeed = feedArticles.slice(0, HOME_FEED_LIMIT);
+const totalArticles = feedArticles.length + (featured ? 1 : 0);
+const featuredAuthor = featured
+  ? (articleService.getAuthorBySlug(featured.author)?.name ?? "Redaksi Revolt")
+  : undefined;
+const featuredTopics = featured
+  ? featured.tags.map(
+      (tag) => articleService.getTopicBySlug(tag)?.label ?? tag,
+    )
+  : [];
+const siteUrl = resolveSiteUrl(Astro.site, Astro.url);
+const homeArticles = featured ? [featured, ...visibleFeed] : visibleFeed;
+const jsonLd = buildCollectionNode({
+  name: `${siteConfig.name} — ${siteConfig.tagline}`,
+  description: siteConfig.description,
+  url: absoluteUrl("/", siteUrl),
+  articles: homeArticles,
+  siteUrl,
+});
 ---
 
 <BaseLayout
   title={`${siteConfig.name} — ${siteConfig.tagline}`}
   description={siteConfig.description}
   current="beranda"
-  image="/assets/ig/livina.webp"
+  image={featured?.coverImage ?? "/assets/ig/livina.webp"}
+  jsonLd={jsonLd}
 >
   {
     featured ? (
-      <div class="grid">
-        <HomeHero
-          article={featured}
-          categoryName={categoryNames[featured.category] ?? featured.category}
-        />
-        <aside>
-          <h2>
-            Terkini <i></i>
-          </h2>
-          <ArticleList articles={latest} categoryNames={categoryNames} />
-          <a class="more" href="/artikel/">
-            Semua artikel <b>↗</b>
-          </a>
-        </aside>
-      </div>
+      <HomeHero
+        article={featured}
+        categoryName={categoryNames[featured.category] ?? featured.category}
+        authorName={featuredAuthor}
+        topicLabels={featuredTopics}
+      />
     ) : null
   }
+  <SocialBanner
+    instagramUrl={siteConfig.instagramUrl}
+    instagramHandle={siteConfig.instagramHandle}
+    tiktokUrl={siteConfig.tiktokUrl}
+    tiktokHandle={siteConfig.tiktokHandle}
+  />
   {
-    feed.length ? (
+    visibleFeed.length ? (
       <section class="feed">
-        <h2>
-          Feed <i></i>
-        </h2>
-        <ArticleList articles={feed} categoryNames={categoryNames} />
+        <div class="feed-head">
+          <h2>
+            Feed <i></i>
+          </h2>
+          <a class="feed-index-link" href="/artikel/">
+            Indeks ({totalArticles}) ↗
+          </a>
+        </div>
+        <div class="feed-list">
+          <ArticleList articles={visibleFeed} categoryNames={categoryNames} />
+        </div>
+        <div class="feed-actions">
+          <a class="more feed-more" href="/artikel/">
+            Selengkapnya <b>↗</b>
+          </a>
+        </div>
       </section>
     ) : null
   }

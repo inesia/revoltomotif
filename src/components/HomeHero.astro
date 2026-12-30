@@ -1,26 +1,80 @@
 ---
 import CoverImage from "./CoverImage.astro";
+import { formatArticleDate } from "../lib/dates";
 import type { Article } from "../types/article";
 
 interface Props {
   article: Article;
   categoryName: string;
+  authorName?: string;
+  topicLabels?: string[];
 }
 
-const { article, categoryName } = Astro.props;
+const {
+  article,
+  categoryName,
+  authorName = "Redaksi Revolt",
+  topicLabels = [],
+} = Astro.props;
 const highlight = "Skyline R34?";
 const lead = article.title.endsWith(highlight)
   ? article.title.slice(0, -highlight.length)
   : article.title;
+const snippet = article.content.find(
+  (paragraph) => paragraph.trim() && paragraph.trim() !== article.excerpt.trim(),
+);
+const wordCount = article.content
+  .join(" ")
+  .split(/\s+/)
+  .filter(Boolean).length;
+const readMinutes = Math.max(1, Math.ceil(wordCount / 180));
 ---
 
-<a class="feature" href={`/artikel/${article.slug}/`}>
-  <CoverImage article={article} eager={true} />
-  <div class="by">
-    <em>SOROTAN</em> {categoryName} &nbsp; / &nbsp; REDAKSI REVOLT
+<a
+  class:list={["feature", { "feature-manga": article.coverKind === "manga" }]}
+  href={`/artikel/${article.slug}/`}
+>
+  <div class="feature-media">
+    <span class="feature-panel-tag" aria-hidden="true">HEADLINE</span>
+    <CoverImage article={article} eager={true} />
   </div>
-  <h1>
-    {lead}{article.title.endsWith(highlight) ? <span>{highlight}</span> : null}
-  </h1>
-  <p>{article.excerpt}</p>
+  <div class="feature-body">
+    <div class="feature-top">
+      <div class="by">
+        <em>SOROTAN</em>
+        <span>{categoryName}</span>
+      </div>
+      <div class="feature-stamp">
+        <time datetime={article.publishedAt}>
+          {formatArticleDate(article.publishedAt)}
+        </time>
+        <span aria-hidden="true">·</span>
+        <span>{readMinutes} menit baca</span>
+      </div>
+    </div>
+
+    <div class="feature-main">
+      <h1>
+        {lead}{article.title.endsWith(highlight) ? <span>{highlight}</span> : null}
+      </h1>
+      <p class="feature-excerpt">{article.excerpt}</p>
+      {snippet ? <p class="feature-snippet">{snippet}</p> : null}
+    </div>
+
+    <div class="feature-foot">
+      <div class="feature-meta">
+        <span class="feature-author">Oleh {authorName}</span>
+        {
+          topicLabels.length ? (
+            <div class="feature-tags">
+              {topicLabels.map((label) => (
+                <span>#{label}</span>
+              ))}
+            </div>
+          ) : null
+        }
+      </div>
+      <span class="feature-cta">Baca liputan <b>↗</b></span>
+    </div>
+  </div>
 </a>

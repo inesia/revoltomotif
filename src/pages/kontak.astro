@@ -3,7 +3,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { siteConfig } from "../config/site";
 
 const description =
-  "Hubungi Revolt Otomotif lewat Instagram @revoltomotif.id untuk redaksi, koreksi, dan hak jawab.";
+  "Hubungi Revolt Otomotif lewat Instagram dan TikTok @revoltomotif.id untuk redaksi, koreksi, dan hak jawab.";
 ---
 
 <BaseLayout title="Kontak — Revolt Otomotif" description={description}>
@@ -11,9 +11,11 @@ const description =
     <a href="/">← Beranda</a>
     <h1>Kontak</h1>
     <p>
-      Untuk sementara, saluran resmi Revolt Otomotif adalah Instagram{" "}
-      <a href={siteConfig.instagramUrl} target="_blank" rel="noopener">{siteConfig.instagramHandle}</a>.
-      Kirim pesan langsung ke akun itu untuk pertanyaan redaksi, usulan liputan,
+      Saluran utama Revolt Otomotif ada di Instagram{" "}
+      <a href={siteConfig.instagramUrl} target="_blank" rel="noopener noreferrer">{siteConfig.instagramHandle}</a>
+      {" "}dan TikTok{" "}
+      <a href={siteConfig.tiktokUrl} target="_blank" rel="noopener noreferrer">{siteConfig.tiktokHandle}</a>.
+      Kirim pesan langsung ke akun kami untuk pertanyaan redaksi, usulan liputan,
       koreksi, dan hak jawab.
     </p>
     <h2>Yang perlu disertakan</h2>

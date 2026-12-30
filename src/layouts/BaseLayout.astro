@@ -5,7 +5,12 @@ import SiteFooter from "../components/SiteFooter.astro";
 import SearchDialog from "../components/SearchDialog.astro";
 import { siteConfig } from "../config/site";
 import { articleService } from "../services/article-service";
-import { absoluteUrl, jsonLdScript } from "../lib/seo";
+import {
+  absoluteUrl,
+  buildPublisherGraph,
+  jsonLdScript,
+  resolveSiteUrl,
+} from "../lib/seo";
 import "../styles/global.css";
 
 interface Props {
@@ -16,7 +21,9 @@ interface Props {
   type?: "website" | "article";
   publishedAt?: string;
   updatedAt?: string;
-  jsonLd?: Record<string, unknown>;
+  prevUrl?: string;
+  nextUrl?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 const {
@@ -27,15 +34,23 @@ const {
   type = "website",
   publishedAt,
   updatedAt,
+  prevUrl,
+  nextUrl,
   jsonLd,
 } = Astro.props;
 
 const categories = articleService.getCategories();
 const topics = articleService.getTopics();
-const articles = await articleService.getPublishedArticles();
-const categoryNames = articleService.getCategoryNames();
-const canonicalUrl = absoluteUrl(Astro.url.pathname, Astro.url);
-const imageUrl = image ? absoluteUrl(image, Astro.url) : undefined;
+const siteUrl = resolveSiteUrl(Astro.site, Astro.url);
+const canonicalUrl = absoluteUrl(Astro.url.pathname, siteUrl);
+const imageUrl = image ? absoluteUrl(image, siteUrl) : undefined;
+const prevHref = prevUrl ? absoluteUrl(prevUrl, siteUrl) : undefined;
+const nextHref = nextUrl ? absoluteUrl(nextUrl, siteUrl) : undefined;
+const extraNodes = Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [];
+const graphJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [...buildPublisherGraph(siteUrl), ...extraNodes],
+};
 ---
 
 <!doctype html>
@@ -45,8 +60,25 @@ const imageUrl = image ? absoluteUrl(image, Astro.url) : undefined;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="robots" content="index,follow" />
+    <meta
+      name="robots"
+      content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1"
+    />
     <link rel="canonical" href={canonicalUrl} />
+    {prevHref ? <link rel="prev" href={prevHref} /> : null}
+    {nextHref ? <link rel="next" href={nextHref} /> : null}
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${siteConfig.name} RSS`}
+      href={absoluteUrl("/rss.xml", siteUrl)}
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      title={`${siteConfig.name} LLMs Context`}
+      href={absoluteUrl("/llms.txt", siteUrl)}
+    />
     <meta property="og:locale" content="id_ID" />
     <meta property="og:site_name" content={siteConfig.name} />
     <meta property="og:type" content={type} />
@@ -68,23 +100,27 @@ const imageUrl = image ? absoluteUrl(image, Astro.url) : undefined;
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     {imageUrl ? <meta name="twitter:image" content={imageUrl} /> : null}
-    {
-      jsonLd ? (
-        <script type="application/ld+json" set:html={jsonLdScript(jsonLd)} />
-      ) : null
-    }
+    <script type="application/ld+json" set:html={jsonLdScript(graphJsonLd)} />
   </head>
   <body>
-    <SiteHeader current={current} categories={categories} />
+    <SiteHeader
+      current={current}
+      categories={categories}
+      tagline={siteConfig.tagline}
+      instagramUrl={siteConfig.instagramUrl}
+      tiktokUrl={siteConfig.tiktokUrl}
+    />
     <TopicBar topics={topics} />
     <main class="wrap" id="page">
       <slot />
     </main>
     <SiteFooter />
     <SearchDialog
-      articles={articles}
       categories={categories}
-      categoryNames={categoryNames}
+      instagramUrl={siteConfig.instagramUrl}
+      instagramHandle={siteConfig.instagramHandle}
+      tiktokUrl={siteConfig.tiktokUrl}
+      tiktokHandle={siteConfig.tiktokHandle}
     />
     <script>
       import "../scripts/site.ts";

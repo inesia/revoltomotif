@@ -1,0 +1,73 @@
+---
+import type { GetStaticPaths } from "astro";
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import ArticleList from "../../../components/ArticleList.astro";
+import Pagination from "../../../components/Pagination.astro";
+import { articleService } from "../../../services/article-service";
+import { PAGE_SIZE, paginateItems, sortByNewest } from "../../../lib/pagination";
+import {
+  absoluteUrl,
+  buildBreadcrumbNode,
+  buildCollectionNode,
+  resolveSiteUrl,
+} from "../../../lib/seo";
+
+export const getStaticPaths = (async () => {
+  const allArticles = sortByNewest(await articleService.getPublishedArticles());
+  const totalPages = Math.max(1, Math.ceil(allArticles.length / PAGE_SIZE));
+  return Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) => {
+    const page = index + 2;
+    return {
+      params: { page: String(page) },
+      props: { page, allArticles },
+    };
+  });
+}) satisfies GetStaticPaths;
+
+const { page, allArticles } = Astro.props;
+const basePath = "/artikel/";
+const paginated = paginateItems(allArticles, page, basePath);
+const categoryNames = articleService.getCategoryNames();
+const siteUrl = resolveSiteUrl(Astro.site, Astro.url);
+const currentUrl = absoluteUrl(`${basePath}halaman/${page}/`, siteUrl);
+const title = `Semua artikel (Halaman ${page}) — Revolt Otomotif`;
+const description = `Halaman ${page} dari indeks artikel Revolt Otomotif — Dead Press Society.`;
+const jsonLd = [
+  buildCollectionNode({
+    name: title,
+    description,
+    url: currentUrl,
+    articles: paginated.items,
+    siteUrl,
+  }),
+  buildBreadcrumbNode([
+    { name: "Beranda", url: absoluteUrl("/", siteUrl) },
+    { name: "Semua artikel", url: absoluteUrl(basePath, siteUrl) },
+    { name: `Halaman ${page}`, url: currentUrl },
+  ]),
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  prevUrl={paginated.prevUrl}
+  nextUrl={paginated.nextUrl}
+  jsonLd={jsonLd}
+>
+  <article>
+    <a href="/">← Beranda</a>
+    <h2>Semua artikel</h2>
+    <p class="channel-meta">
+      {paginated.totalItems} artikel terbit · Halaman {paginated.currentPage} dari{" "}
+      {paginated.totalPages}
+    </p>
+    <ArticleList articles={paginated.items} categoryNames={categoryNames} />
+    <Pagination
+      currentPage={paginated.currentPage}
+      totalPages={paginated.totalPages}
+      totalItems={paginated.totalItems}
+      basePath={basePath}
+    />
+  </article>
+</BaseLayout>

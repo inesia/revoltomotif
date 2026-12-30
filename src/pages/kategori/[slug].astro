@@ -2,7 +2,15 @@
 import type { GetStaticPaths } from "astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import ArticleList from "../../components/ArticleList.astro";
+import Pagination from "../../components/Pagination.astro";
 import { articleService } from "../../services/article-service";
+import { paginateItems, sortByNewest } from "../../lib/pagination";
+import {
+  absoluteUrl,
+  buildBreadcrumbNode,
+  buildCollectionNode,
+  resolveSiteUrl,
+} from "../../lib/seo";
 
 export const getStaticPaths = (() => {
   return articleService.getCategories().map((category) => ({
@@ -12,17 +20,52 @@ export const getStaticPaths = (() => {
 }) satisfies GetStaticPaths;
 
 const { category } = Astro.props;
-const articles = await articleService.getArticlesByCategory(category.slug);
+const allArticles = sortByNewest(
+  await articleService.getArticlesByCategory(category.slug),
+);
+const basePath = `/kategori/${category.slug}/`;
+const paginated = paginateItems(allArticles, 1, basePath);
 const categoryNames = articleService.getCategoryNames();
+const siteUrl = resolveSiteUrl(Astro.site, Astro.url);
+const pageUrl = absoluteUrl(basePath, siteUrl);
+const description = `Rubrik ${category.name} di Revolt Otomotif — berita, analisis, dan edukasi otomotif pilihan.`;
+const jsonLd = [
+  buildCollectionNode({
+    name: `${category.name} — Revolt Otomotif`,
+    description,
+    url: pageUrl,
+    articles: paginated.items,
+    siteUrl,
+  }),
+  buildBreadcrumbNode([
+    { name: "Beranda", url: absoluteUrl("/", siteUrl) },
+    { name: category.name, url: pageUrl },
+  ]),
+];
 ---
 
 <BaseLayout
   title={`${category.name} — Revolt Otomotif`}
+  description={description}
   current={category.slug}
+  nextUrl={paginated.nextUrl}
+  jsonLd={jsonLd}
 >
   <article>
     <a href="/">← Beranda</a>
     <h2>{category.name}</h2>
-    <ArticleList articles={articles} categoryNames={categoryNames} />
+    <p class="channel-meta">
+      {paginated.totalItems} artikel
+      {paginated.totalPages > 1
+        ? ` · Halaman ${paginated.currentPage} dari ${paginated.totalPages}`
+        : ""}
+    </p>
+    <ArticleList articles={paginated.items} categoryNames={categoryNames} />
+    <Pagination
+      currentPage={paginated.currentPage}
+      totalPages={paginated.totalPages}
+      totalItems={paginated.totalItems}
+      basePath={basePath}
+    />
   </article>
 </BaseLayout>

@@ -2,24 +2,33 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ArticleList from "../components/ArticleList.astro";
 import { articleService } from "../services/article-service";
+import { sortByNewest } from "../lib/pagination";
 
-const articles = await articleService.getPublishedArticles();
+const articles = sortByNewest(await articleService.getPublishedArticles());
 const categoryNames = articleService.getCategoryNames();
 ---
 
-<BaseLayout title="Pencarian — Revolt Otomotif">
+<BaseLayout
+  title="Pencarian — Revolt Otomotif"
+  description="Cari artikel, ulasan, berita industri, dan topik otomotif di Revolt Otomotif."
+  current="pencarian"
+>
   <article class="search-page">
     <a href="/">← Beranda</a>
     <h2>Cari artikel</h2>
-    <form action="/pencarian/" method="get">
+    <form action="/pencarian/" method="get" role="search">
       <input
         id="page-search"
         type="search"
         name="q"
         aria-label="Kata kunci"
-        placeholder="Cari merek atau topik…"
+        placeholder="Cari merek, model, atau topik…"
+        autofocus
       />
     </form>
+    <p id="page-count" class="channel-meta">
+      Menampilkan {articles.length} artikel terbit
+    </p>
     <div id="page-results">
       <ArticleList articles={articles} categoryNames={categoryNames} />
     </div>

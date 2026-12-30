@@ -1,0 +1,62 @@
+---
+import { pageUrl } from "../lib/pagination";
+
+interface Props {
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  basePath: string;
+}
+
+const { currentPage, totalPages, totalItems, basePath } = Astro.props;
+const pages = Array.from({ length: totalPages }, (_, index) => index + 1);
+const prevHref =
+  currentPage > 1 ? pageUrl(basePath, currentPage - 1) : undefined;
+const nextHref =
+  currentPage < totalPages ? pageUrl(basePath, currentPage + 1) : undefined;
+---
+
+{
+  totalPages > 1 ? (
+    <nav class="pagination" aria-label="Navigasi halaman">
+      <div class="pagination-controls">
+        {prevHref ? (
+          <a class="page-btn" href={prevHref} rel="prev">
+            ← Sebelumnya
+          </a>
+        ) : (
+          <span class="page-btn is-disabled" aria-disabled="true">
+            ← Sebelumnya
+          </span>
+        )}
+
+        <div class="page-numbers">
+          {pages.map((page) =>
+            page === currentPage ? (
+              <span class="page-num is-active" aria-current="page">
+                {page}
+              </span>
+            ) : (
+              <a class="page-num" href={pageUrl(basePath, page)}>
+                {page}
+              </a>
+            ),
+          )}
+        </div>
+
+        {nextHref ? (
+          <a class="page-btn" href={nextHref} rel="next">
+            Berikutnya →
+          </a>
+        ) : (
+          <span class="page-btn is-disabled" aria-disabled="true">
+            Berikutnya →
+          </span>
+        )}
+      </div>
+      <p class="pagination-info">
+        Halaman {currentPage} dari {totalPages} · {totalItems} artikel
+      </p>
+    </nav>
+  ) : null
+}
