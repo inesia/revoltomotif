@@ -120,6 +120,12 @@ const homepageInput = z.object({
   featuredId: z.string().min(1),
   latestIds: z.array(z.string().min(1)).max(8),
   driveSafelyId: z.string().min(1),
+  siteTagline: z.string().trim().min(1).optional(),
+});
+
+const categoryInput = z.object({
+  name: z.string().trim().min(1, "Nama rubrik wajib diisi."),
+  navLabel: z.string().trim().min(1, "Label menu wajib diisi."),
 });
 
 const topicInput = z.object({
@@ -343,9 +349,40 @@ function saveHomepage(input) {
     featuredId: input.featuredId,
     latestIds: [...new Set(input.latestIds)].filter((id) => id !== input.featuredId),
     driveSafelyId: input.driveSafelyId,
+    ...(input.siteTagline ? { siteTagline: input.siteTagline } : {}),
   };
   writeJson(files.homepage, homepage);
   return homepage;
+}
+
+function addCategory(input) {
+  const categories = readJson(files.categories);
+  const slug = slugify(input.name);
+  if (!slug) throw new HttpError(400, "Nama rubrik tidak valid.");
+  if (categories.some((c) => c.slug === slug)) throw new HttpError(409, "Rubrik sudah ada.");
+  const category = { slug, name: input.name, navLabel: input.navLabel };
+  categories.push(category);
+  writeJson(files.categories, categories);
+  return category;
+}
+
+function updateCategory(slug, input) {
+  const categories = readJson(files.categories);
+  const index = categories.findIndex((c) => c.slug === slug);
+  if (index === -1) throw new HttpError(404, "Rubrik tidak ditemukan.");
+  categories[index] = { ...categories[index], name: input.name, navLabel: input.navLabel };
+  writeJson(files.categories, categories);
+  return categories[index];
+}
+
+function deleteCategory(slug) {
+  const categories = readJson(files.categories);
+  const next = categories.filter((c) => c.slug !== slug);
+  if (next.length === categories.length) throw new HttpError(404, "Rubrik tidak ditemukan.");
+  if (readJson(files.articles).some((article) => article.category === slug)) {
+    throw new HttpError(409, "Rubrik masih dipakai artikel.");
+  }
+  writeJson(files.categories, next);
 }
 
 function addTopic(input) {
@@ -461,6 +498,20 @@ async function handleApi(req, res, pathname) {
 
   if (pathname === "/api/homepage" && method === "PUT") {
     saveHomepage(parse(homepageInput, await readBody(req)));
+    return sendJson(res, 200, { state: getState() });
+  }
+
+  if (pathname === "/api/categories" && method === "POST") {
+    const category = addCategory(parse(categoryInput, await readBody(req)));
+    return sendJson(res, 201, { category, state: getState() });
+  }
+  const catMatch = pathname.match(/^\/api\/categories\/([a-z0-9-]+)$/);
+  if (catMatch && method === "PUT") {
+    const category = updateCategory(catMatch[1], parse(categoryInput, await readBody(req)));
+    return sendJson(res, 200, { category, state: getState() });
+  }
+  if (catMatch && method === "DELETE") {
+    deleteCategory(catMatch[1]);
     return sendJson(res, 200, { state: getState() });
   }
 

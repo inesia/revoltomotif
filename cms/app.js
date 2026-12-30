@@ -11,6 +11,23 @@ let supabaseClient = null;
 let localAssets = [];
 let contentEditor = null;
 let selectedTags = new Set();
+let currentUser = null;
+let currentRole = "super_admin";
+let teamUsers = [];
+
+const ROLE_LABELS = {
+  super_admin: "Super Admin",
+  editor: "Editor",
+  contributor: "Kontributor",
+};
+
+function isSuperAdmin() {
+  return currentRole === "super_admin";
+}
+
+function canEditGlobal() {
+  return currentRole === "super_admin" || currentRole === "editor";
+}
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#article-form");
@@ -104,7 +121,7 @@ async function fetchSupabaseState() {
         .order("sort_order", { ascending: true }),
       supabaseClient
         .from("homepage_settings")
-        .select("featured_id, latest_ids, drive_safely_id")
+        .select("featured_id, latest_ids, drive_safely_id, site_tagline")
         .eq("id", "default")
         .maybeSingle(),
       supabaseClient.storage.from("covers").list("", { limit: 200 }),
@@ -148,6 +165,7 @@ async function fetchSupabaseState() {
       featuredId: hp?.featured_id ?? fallbackId,
       latestIds: Array.isArray(hp?.latest_ids) ? hp.latest_ids : [],
       driveSafelyId: hp?.drive_safely_id ?? fallbackId,
+      siteTagline: hp?.site_tagline || "Dead Press Society",
     },
     images: [...new Set([...storedImages, ...localAssets])],
     today: todayLocal(),
@@ -179,12 +197,13 @@ async function supabaseApi(path, options = {}) {
       cover_image: body.coverImage,
       cover_kind: body.coverKind,
       image_alt: body.imageAlt,
-      status: body.status,
-      featured: body.featured,
+      status: canEditGlobal() ? body.status : "draft",
+      featured: canEditGlobal() ? body.featured : false,
       published_at: body.publishedAt,
       updated_at: now,
       seo_title: body.seo.title,
       seo_description: body.seo.description,
+      ...(currentUser?.id ? { created_by: currentUser.id } : {}),
     });
     if (error) throw new Error(error.message);
 
@@ -261,13 +280,58 @@ async function supabaseApi(path, options = {}) {
   }
 
   if (path === "/homepage" && method === "PUT") {
-    const { error } = await supabaseClient.from("homepage_settings").upsert({
+    const payload = {
       id: "default",
       featured_id: body.featuredId || null,
       latest_ids: body.latestIds ?? [],
       drive_safely_id: body.driveSafelyId || null,
+      site_tagline: body.siteTagline || "Dead Press Society",
       updated_at: new Date().toISOString(),
+    };
+    let { error } = await supabaseClient.from("homepage_settings").upsert(payload);
+    if (error && /site_tagline/i.test(error.message)) {
+      delete payload.site_tagline;
+      const fallback = await supabaseClient.from("homepage_settings").upsert(payload);
+      error = fallback.error;
+    }
+    if (error) throw new Error(error.message);
+    state = await fetchSupabaseState();
+    return { state };
+  }
+
+  if (path === "/categories" && method === "POST") {
+    const slug = slugify(body.name);
+    if (!slug) throw new Error("Nama rubrik tidak valid.");
+    const { error } = await supabaseClient.from("categories").insert({
+      slug,
+      name: body.name.trim(),
+      nav_label: body.navLabel.trim(),
+      sort_order: state.categories.length,
     });
+    if (error) throw new Error(error.message);
+    state = await fetchSupabaseState();
+    return { category: state.categories.find((c) => c.slug === slug), state };
+  }
+
+  const catMatch = path.match(/^\/categories\/([a-z0-9-]+)$/);
+  if (catMatch && method === "PUT") {
+    const { error } = await supabaseClient
+      .from("categories")
+      .update({
+        name: body.name.trim(),
+        nav_label: body.navLabel.trim(),
+        ...(typeof body.sortOrder === "number" ? { sort_order: body.sortOrder } : {}),
+      })
+      .eq("slug", catMatch[1]);
+    if (error) throw new Error(error.message);
+    state = await fetchSupabaseState();
+    return { category: state.categories.find((c) => c.slug === catMatch[1]), state };
+  }
+  if (catMatch && method === "DELETE") {
+    if (state.articles.some((a) => a.category === catMatch[1])) {
+      throw new Error("Rubrik masih dipakai artikel.");
+    }
+    const { error } = await supabaseClient.from("categories").delete().eq("slug", catMatch[1]);
     if (error) throw new Error(error.message);
     state = await fetchSupabaseState();
     return { state };
@@ -395,6 +459,7 @@ function showTab(name) {
   }
   if (name === "homepage") renderHomepage();
   if (name === "topics") renderTopics();
+  if (name === "users") renderUsersPanel();
 }
 
 for (const button of document.querySelectorAll("[data-tab]")) {
@@ -622,7 +687,7 @@ function renderTagOptions(selected = [...selectedTags]) {
     const exists = state.topics.some(
       (topic) => topic.slug === slug || topic.label.toLowerCase() === needle,
     );
-    inlineBtn.hidden = !query || !slug || exists;
+    inlineBtn.hidden = !canEditGlobal() || !query || !slug || exists;
     inlineBtn.textContent = `+ Tambah topik "${query}"`;
   }
 }
@@ -747,10 +812,24 @@ function loadArticle(id) {
   currentId = id;
 
   $("#editor-title").textContent = id ? "Sunting artikel" : "Artikel baru";
-  $("#delete-article").hidden = !id;
+  $("#delete-article").hidden = !id || !canEditGlobal();
   $("#slug-help").textContent = id
     ? `ID permanen: ${id}. Mengubah slug akan mengubah URL artikel.`
     : "ID permanen dibuat dari slug saat artikel pertama disimpan.";
+
+  const statusSelect = field("status");
+  const featuredInput = field("featured");
+  if (!canEditGlobal()) {
+    statusSelect.value = "draft";
+    statusSelect.disabled = true;
+    featuredInput.checked = false;
+    featuredInput.disabled = true;
+    $("#status-role-note").hidden = false;
+  } else {
+    statusSelect.disabled = false;
+    featuredInput.disabled = false;
+    $("#status-role-note").hidden = true;
+  }
 
   field("title").value = article.title;
   field("slug").value = article.slug;
@@ -997,7 +1076,11 @@ form.addEventListener("submit", async (event) => {
       : await api("/articles", { method: "POST", body: data });
     delete field("slug").dataset.touched;
     loadArticle(result.article.id);
-    toast("Artikel tersimpan.");
+    toast(
+      cmsMode === "supabase"
+        ? "Artikel tersimpan ke Supabase (tampil di situs publik setelah rebuild)."
+        : "Artikel tersimpan.",
+    );
   } catch (err) {
     showFormError(err.message);
     toast(err.message, true);
@@ -1380,6 +1463,9 @@ function renderHomepage() {
     .map((article) => [article.id, articleLabel(article)]);
   fillSelect($("#featured-select"), options, homepageDraft.featuredId);
   fillSelect($("#drive-select"), options, homepageDraft.driveSafelyId);
+  if ($("#site-tagline")) {
+    $("#site-tagline").value = homepageDraft.siteTagline ?? "Dead Press Society";
+  }
   renderLatest(options);
   updateHomepageWarnings();
 }
@@ -1439,19 +1525,101 @@ $("#homepage-form").addEventListener("submit", async (event) => {
     featuredId: $("#featured-select").value,
     driveSafelyId: $("#drive-select").value,
     latestIds: homepageDraft.latestIds,
+    siteTagline: $("#site-tagline")?.value.trim() || "Dead Press Society",
   };
   try {
     await api("/homepage", { method: "PUT", body });
     renderHomepage();
-    toast("Kurasi beranda tersimpan.");
+    toast(
+      cmsMode === "supabase"
+        ? "Kurasi beranda & slogan tersimpan (tampil setelah rebuild)."
+        : "Kurasi beranda & slogan tersimpan.",
+    );
   } catch (err) {
     toast(err.message, true);
   }
 });
 
-/* ---------- Topics ---------- */
+/* ---------- Categories (Rubrik) & Topics ---------- */
+
+function renderCategories() {
+  const list = $("#category-list");
+  if (!list) return;
+  const canManage = cmsMode !== "supabase" || isSuperAdmin();
+  const catForm = $("#category-form");
+  if (catForm) catForm.hidden = !canManage;
+
+  const usage = (slug) => state.articles.filter((a) => a.category === slug).length;
+  list.replaceChildren(
+    ...state.categories.map((cat) => {
+      const count = usage(cat.slug);
+      const editBtn = el("button", { type: "button", className: "btn btn-small", text: "Ubah" });
+      editBtn.disabled = !canManage;
+      editBtn.addEventListener("click", async () => {
+        const name = window.prompt("Nama lengkap rubrik:", cat.name);
+        if (!name || !name.trim()) return;
+        const navLabel = window.prompt("Label pendek di menu header:", cat.navLabel);
+        if (!navLabel || !navLabel.trim()) return;
+        try {
+          await api(`/categories/${cat.slug}`, {
+            method: "PUT",
+            body: { name: name.trim(), navLabel: navLabel.trim() },
+          });
+          renderCategories();
+          renderCategoryFilter();
+          toast("Rubrik diperbarui.");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+
+      const removeBtn = el("button", { type: "button", className: "btn btn-small btn-danger", text: "Hapus" });
+      removeBtn.disabled = !canManage || count > 0;
+      removeBtn.title = count > 0 ? "Pindahkan semua artikel dari rubrik ini dulu." : "";
+      removeBtn.addEventListener("click", async () => {
+        if (!window.confirm(`Hapus rubrik "${cat.name}"?`)) return;
+        try {
+          await api(`/categories/${cat.slug}`, { method: "DELETE" });
+          renderCategories();
+          renderCategoryFilter();
+          toast("Rubrik dihapus.");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+
+      return el("li", {}, [
+        el("span", {}, [
+          cat.name,
+          el("code", { text: `${cat.navLabel} · ${cat.slug}` }),
+        ]),
+        el("small", { text: `${count} artikel` }),
+        editBtn,
+        removeBtn,
+      ]);
+    }),
+  );
+}
+
+$("#category-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = $("#cat-name").value.trim();
+  const navLabel = $("#cat-nav").value.trim();
+  if (!name || !navLabel) return;
+  try {
+    await api("/categories", { method: "POST", body: { name, navLabel } });
+    $("#cat-name").value = "";
+    $("#cat-nav").value = "";
+    renderCategories();
+    renderCategoryFilter();
+    toast("Rubrik ditambahkan.");
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
 
 function renderTopics() {
+  renderCategories();
   const usage = (slug) => state.articles.filter((article) => article.tags.includes(slug)).length;
   $("#topic-list").replaceChildren(
     ...state.topics.map((topic) => {
@@ -1491,6 +1659,242 @@ $("#topic-form").addEventListener("submit", async (event) => {
   }
 });
 
+/* ---------- Users, Roles & Authors (Super Admin) ---------- */
+
+function applyRoleUi() {
+  const badge = $("#auth-role-badge");
+  if (badge) {
+    badge.className = `badge role-badge badge-role-${currentRole}`;
+    badge.textContent = ROLE_LABELS[currentRole] ?? currentRole;
+  }
+  const homepageBtn = document.querySelector('[data-tab="homepage"]');
+  const topicsBtn = document.querySelector('[data-tab="topics"]');
+  const usersBtn = $("#nav-users");
+
+  if (homepageBtn) homepageBtn.hidden = !canEditGlobal();
+  if (topicsBtn) topicsBtn.hidden = !canEditGlobal();
+  if (usersBtn) usersBtn.hidden = cmsMode !== "supabase" || !isSuperAdmin();
+}
+
+async function fetchTeamUsers() {
+  if (cmsMode !== "supabase" || !isSuperAdmin()) {
+    teamUsers = [];
+    return;
+  }
+  const { data, error } = await supabaseClient
+    .from("admin_users")
+    .select("user_id, email, display_name, role, is_active, created_at")
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  teamUsers = data ?? [];
+}
+
+async function renderUsersPanel() {
+  const tbody = $("#user-table-body");
+  try {
+    await fetchTeamUsers();
+  } catch (err) {
+    toast(err.message, true);
+    return;
+  }
+
+  tbody.replaceChildren(
+    ...teamUsers.map((user) => {
+      const isSelf = currentUser && user.user_id === currentUser.id;
+      const roleSelect = el("select", { ariaLabel: `Role ${user.email ?? user.user_id}` }, [
+        el("option", { value: "contributor", text: "Kontributor" }),
+        el("option", { value: "editor", text: "Editor" }),
+        el("option", { value: "super_admin", text: "Super Admin" }),
+      ]);
+      roleSelect.value = user.role || "contributor";
+      roleSelect.disabled = isSelf;
+      roleSelect.addEventListener("change", async () => {
+        const { error } = await supabaseClient
+          .from("admin_users")
+          .update({ role: roleSelect.value })
+          .eq("user_id", user.user_id);
+        if (error) {
+          toast(error.message, true);
+          renderUsersPanel();
+          return;
+        }
+        toast(`Role ${user.email ?? "pengguna"} diubah menjadi ${ROLE_LABELS[roleSelect.value]}.`);
+        renderUsersPanel();
+      });
+
+      const active = user.is_active !== false;
+      const toggleBtn = el("button", {
+        type: "button",
+        className: "btn btn-small",
+        text: active ? "Nonaktifkan" : "Aktifkan",
+      });
+      toggleBtn.disabled = isSelf;
+      toggleBtn.addEventListener("click", async () => {
+        const { error } = await supabaseClient
+          .from("admin_users")
+          .update({ is_active: !active })
+          .eq("user_id", user.user_id);
+        if (error) {
+          toast(error.message, true);
+          return;
+        }
+        toast(active ? "Pengguna dinonaktifkan." : "Pengguna diaktifkan.");
+        renderUsersPanel();
+      });
+
+      const delBtn = el("button", {
+        type: "button",
+        className: "btn btn-small btn-danger",
+        text: "Hapus",
+      });
+      delBtn.disabled = isSelf;
+      delBtn.addEventListener("click", async () => {
+        if (!window.confirm(`Hapus akses CMS untuk "${user.email ?? user.user_id}"?`)) return;
+        const { error } = await supabaseClient
+          .from("admin_users")
+          .delete()
+          .eq("user_id", user.user_id);
+        if (error) {
+          toast(error.message, true);
+          return;
+        }
+        toast("Akses pengguna dihapus.");
+        renderUsersPanel();
+      });
+
+      return el("tr", {}, [
+        el("td", {}, [
+          el("div", { className: "row-title", text: user.display_name || user.email || "Tanpa nama" }),
+          el("div", { className: "row-sub", text: `${user.email ?? ""}${isSelf ? " (Anda)" : ""}` }),
+        ]),
+        el("td", {}, [roleSelect]),
+        el("td", {}, [
+          el("span", {
+            className: `badge ${active ? "badge-published" : "badge-draft"}`,
+            text: active ? "Aktif" : "Nonaktif",
+          }),
+        ]),
+        el("td", {}, [el("div", { className: "user-actions" }, [toggleBtn, delBtn])]),
+      ]);
+    }),
+  );
+  $("#user-empty").hidden = teamUsers.length > 0;
+  renderAuthorsList();
+}
+
+function renderAuthorsList() {
+  const list = $("#author-list");
+  if (!list) return;
+  const usage = (slug) => state.articles.filter((article) => article.author === slug).length;
+  list.replaceChildren(
+    ...state.authors.map((author) => {
+      const count = usage(author.slug);
+      const remove = el("button", { type: "button", className: "btn btn-small btn-danger", text: "Hapus" });
+      remove.disabled = count > 0 || cmsMode !== "supabase" || !isSuperAdmin();
+      remove.addEventListener("click", async () => {
+        if (!window.confirm(`Hapus penulis "${author.name}"?`)) return;
+        const { error } = await supabaseClient.from("authors").delete().eq("slug", author.slug);
+        if (error) {
+          toast(error.message, true);
+          return;
+        }
+        state = await fetchSupabaseState();
+        renderAuthorsList();
+        toast("Penulis dihapus.");
+      });
+      return el("li", {}, [
+        el("span", {}, [author.name, el("code", { text: author.slug })]),
+        el("small", { text: `${count} artikel` }),
+        remove,
+      ]);
+    }),
+  );
+}
+
+$("#user-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (cmsMode !== "supabase" || !isSuperAdmin()) return;
+  const uid = $("#user-uid").value.trim();
+  const displayName = $("#user-name").value.trim();
+  const email = $("#user-email").value.trim();
+  const role = $("#user-role").value;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uid)) {
+    toast("Format User UID tidak valid. Salin UUID dari Supabase Authentication → Users.", true);
+    return;
+  }
+  const { error } = await supabaseClient.from("admin_users").insert({
+    user_id: uid,
+    display_name: displayName,
+    email,
+    role,
+    is_active: true,
+  });
+  if (error) {
+    toast(error.message, true);
+    return;
+  }
+  event.currentTarget.reset();
+  toast("Pengguna berhasil didaftarkan.");
+  renderUsersPanel();
+});
+
+$("#copy-user-sql").addEventListener("click", async () => {
+  const email = $("#user-email").value.trim() || "EMAIL_PENGGUNA@DOMAIN.COM";
+  const name = $("#user-name").value.trim() || "Nama Pengguna";
+  const role = $("#user-role").value || "contributor";
+  const sql = `insert into public.admin_users (user_id, email, display_name, role, is_active)\nselect id, email, '${name.replace(/'/g, "''")}', '${role}', true\nfrom auth.users where email = '${email.replace(/'/g, "''")}'\non conflict (user_id) do update set role = excluded.role, display_name = excluded.display_name, is_active = true;`;
+  try {
+    await navigator.clipboard.writeText(sql);
+    toast("SQL bantu disalin ke clipboard.");
+  } catch {
+    window.prompt("Salin SQL bantu berikut:", sql);
+  }
+});
+
+$("#author-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (cmsMode !== "supabase" || !isSuperAdmin()) return;
+  const name = $("#author-name").value.trim();
+  const bio = $("#author-bio").value.trim();
+  const slug = slugify(name);
+  if (!slug || !bio) return;
+  const { error } = await supabaseClient.from("authors").insert({ slug, name, bio });
+  if (error) {
+    toast(error.message, true);
+    return;
+  }
+  event.currentTarget.reset();
+  state = await fetchSupabaseState();
+  renderAuthorsList();
+  toast("Penulis ditambahkan.");
+});
+
+/* ---------- Keyboard Shortcuts & Clickable Score Card ---------- */
+
+document.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+    if (!$("#panel-articles").hidden && !$("#article-form").hidden) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  }
+});
+
+const scoreCardBtn = $("#score-card-btn");
+if (scoreCardBtn) {
+  const openSeoTab = () => {
+    showEditorTab("seo");
+    $("#seo-checks")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+  scoreCardBtn.addEventListener("click", openSeoTab);
+  scoreCardBtn.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openSeoTab();
+    }
+  });
+}
+
 /* ---------- Start & Auth ---------- */
 
 function showLogin(message = "") {
@@ -1501,7 +1905,9 @@ function showLogin(message = "") {
   errNode.hidden = !message;
 }
 
-async function enterAdmin(user = null) {
+async function enterAdmin(user = null, role = "super_admin") {
+  currentUser = user;
+  currentRole = role;
   $("#auth-screen").hidden = true;
   $("#admin-shell").hidden = false;
   if (user) {
@@ -1509,13 +1915,14 @@ async function enterAdmin(user = null) {
     $("#auth-email").textContent = user.email ?? user.id;
     $("#cms-mode-label").textContent = "Supabase Auth";
     $("#cms-mode-hint").textContent =
-      "Terhubung langsung ke Supabase. Artikel draf tidak tampil di situs publik.";
+      "Terhubung langsung ke Supabase. Akses dibatasi sesuai role.";
   } else {
     $("#auth-info").hidden = true;
     $("#cms-mode-label").textContent = "Mode lokal";
     $("#cms-mode-hint").textContent =
       "Tanpa login. Hanya aktif saat npm run dev.";
   }
+  applyRoleUi();
   state = await api("/state");
   renderCategoryFilter();
   showArticlesView("index");
@@ -1526,11 +1933,21 @@ async function verifyAndEnterSupabase(session) {
     showLogin();
     return;
   }
-  const { data: adminRow, error } = await supabaseClient
+  let { data: adminRow, error } = await supabaseClient
     .from("admin_users")
-    .select("user_id")
+    .select("user_id, role, is_active")
     .eq("user_id", session.user.id)
     .maybeSingle();
+
+  if (error && /role|is_active/i.test(error.message)) {
+    const fallback = await supabaseClient
+      .from("admin_users")
+      .select("user_id")
+      .eq("user_id", session.user.id)
+      .maybeSingle();
+    adminRow = fallback.data ? { ...fallback.data, role: "super_admin", is_active: true } : null;
+    error = fallback.error;
+  }
 
   if (error) {
     showLogin(`Gagal memeriksa hak akses admin: ${error.message}`);
@@ -1543,8 +1960,13 @@ async function verifyAndEnterSupabase(session) {
     );
     return;
   }
+  if (adminRow.is_active === false) {
+    await supabaseClient.auth.signOut();
+    showLogin("Akun ini sedang dinonaktifkan oleh Super Admin.");
+    return;
+  }
 
-  await enterAdmin(session.user);
+  await enterAdmin(session.user, adminRow.role || "super_admin");
 }
 
 $("#login-form").addEventListener("submit", async (event) => {

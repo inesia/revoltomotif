@@ -79,6 +79,10 @@ export class ArticleService {
     return all.filter((article) => this.matches(article, needle));
   }
 
+  getSiteTagline(): string {
+    return this.catalog.homepage?.siteTagline ?? siteConfig.tagline;
+  }
+
   getCategories(): Category[] {
     return this.catalog.categories;
   }

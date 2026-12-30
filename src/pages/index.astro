@@ -28,9 +28,10 @@ const featuredTopics = featured
     )
   : [];
 const siteUrl = resolveSiteUrl(Astro.site, Astro.url);
+const tagline = articleService.getSiteTagline();
 const homeArticles = featured ? [featured, ...visibleFeed] : visibleFeed;
 const jsonLd = buildCollectionNode({
-  name: `${siteConfig.name} — ${siteConfig.tagline}`,
+  name: `${siteConfig.name} — ${tagline}`,
   description: siteConfig.description,
   url: absoluteUrl("/", siteUrl),
   articles: homeArticles,
@@ -39,7 +40,7 @@ const jsonLd = buildCollectionNode({
 ---
 
 <BaseLayout
-  title={`${siteConfig.name} — ${siteConfig.tagline}`}
+  title={`${siteConfig.name} — ${tagline}`}
   description={siteConfig.description}
   current="beranda"
   image={featured?.coverImage ?? "/assets/ig/livina.webp"}

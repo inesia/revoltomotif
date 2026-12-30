@@ -41,6 +41,7 @@ const {
 
 const categories = articleService.getCategories();
 const topics = articleService.getTopics();
+const tagline = articleService.getSiteTagline();
 const siteUrl = resolveSiteUrl(Astro.site, Astro.url);
 const canonicalUrl = absoluteUrl(Astro.url.pathname, siteUrl);
 const imageUrl = image ? absoluteUrl(image, siteUrl) : undefined;
@@ -106,7 +107,7 @@ const graphJsonLd = {
     <SiteHeader
       current={current}
       categories={categories}
-      tagline={siteConfig.tagline}
+      tagline={tagline}
       instagramUrl={siteConfig.instagramUrl}
       tiktokUrl={siteConfig.tiktokUrl}
     />
@@ -114,7 +115,7 @@ const graphJsonLd = {
     <main class="wrap" id="page">
       <slot />
     </main>
-    <SiteFooter />
+    <SiteFooter tagline={tagline} />
     <SearchDialog
       categories={categories}
       instagramUrl={siteConfig.instagramUrl}

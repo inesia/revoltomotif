@@ -1,6 +1,12 @@
 ---
 import { siteConfig } from "../config/site";
 
+interface Props {
+  tagline?: string;
+}
+
+const { tagline = siteConfig.tagline } = Astro.props;
+
 const links = [
   { href: "/tentang/", label: "Tentang Kami" },
   { href: "/kontak/", label: "Kontak" },
@@ -11,7 +17,7 @@ const links = [
 
 <footer>
   <div class="wrap">
-    <strong>{siteConfig.tagline.toUpperCase()}</strong>
+    <strong>{tagline.toUpperCase()}</strong>
     <nav class="footer-links" aria-label="Informasi situs">
       {links.map((link) => <a href={link.href}>{link.label}</a>)}
     </nav>
