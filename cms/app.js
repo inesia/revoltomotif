@@ -298,9 +298,7 @@ async function supabaseApi(path, options = {}) {
     const stem =
       slugify(body.filename.replace(/\.[^.]+$/, "")) || "sampul";
     const objectName = `${Date.now()}-${stem}${ext}`;
-    const base64 = body.data.replace(/^data:([^;]+);base64,/, (_, mime) => {
-      return "";
-    });
+    const base64 = body.data.replace(/^data:[^;]+;base64,/, "");
     const mimeMatch = body.data.match(/^data:([^;]+);base64,/);
     const contentType = mimeMatch ? mimeMatch[1] : "image/webp";
     const binary = atob(base64);
@@ -941,18 +939,18 @@ $("#logout-btn").addEventListener("click", async () => {
 
 async function start() {
   try {
-    const configRes = await fetch("/cms/api/config/");
+    const configRes = await fetch("./config.json", { cache: "no-store" });
     const config = await configRes.json().catch(() => ({ mode: "local" }));
     if (config.mode === "supabase" && config.supabaseUrl && config.supabaseAnonKey) {
       if (!window.supabase?.createClient) {
-        throw new Error("Library Supabase gagal dimuat dari /cms/vendor/supabase.js.");
+        throw new Error("Library Supabase gagal dimuat dari ./vendor/supabase.js.");
       }
       cmsMode = "supabase";
       supabaseClient = window.supabase.createClient(
         config.supabaseUrl,
         config.supabaseAnonKey,
       );
-      const imagesRes = await fetch("/cms/api/images/").catch(() => null);
+      const imagesRes = await fetch("./images.json", { cache: "no-store" }).catch(() => null);
       if (imagesRes?.ok) {
         const imgData = await imagesRes.json().catch(() => ({}));
         localAssets = Array.isArray(imgData.images) ? imgData.images : [];
@@ -963,6 +961,16 @@ async function start() {
         return;
       }
       await verifyAndEnterSupabase(data.session);
+      return;
+    }
+
+    const isLocalhost =
+      location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    if (!isLocalhost) {
+      $("#login-submit").disabled = true;
+      showLogin(
+        "SUPABASE_URL dan SUPABASE_ANON_KEY belum diisi pada Build Variables di Cloudflare Workers. Tambahkan kedua variabel tersebut lalu jalankan redeploy.",
+      );
       return;
     }
 

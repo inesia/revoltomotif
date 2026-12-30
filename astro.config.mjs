@@ -1,6 +1,6 @@
 import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
-import { revoltCms } from "./cms/server.mjs";
+import { revoltCms, revoltCmsBuild } from "./cms/server.mjs";
 
 export default defineConfig({
   output: "static",
@@ -9,6 +9,7 @@ export default defineConfig({
   build: {
     format: "directory",
   },
+  integrations: [revoltCmsBuild()],
   redirects: {
     "/kategori/berita/": "/kategori/breaking-industry-shift/",
     "/kategori/analisis/": "/kategori/revolt-debate/",

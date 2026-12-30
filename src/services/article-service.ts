@@ -47,13 +47,12 @@ export class ArticleService {
   }
 
   async getHomepage() {
+    const hp = this.catalog.homepage ?? siteConfig.homepage;
     const featured =
-      (await this.repository.getById(siteConfig.homepage.featuredId)) ??
+      (await this.repository.getById(hp.featuredId)) ??
       (await this.repository.getFeatured());
-    const latest = await this.resolveIds(siteConfig.homepage.latestIds);
-    const driveSafely = await this.repository.getById(
-      siteConfig.homepage.driveSafelyId,
-    );
+    const latest = await this.resolveIds(hp.latestIds);
+    const driveSafely = await this.repository.getById(hp.driveSafelyId);
     const shown = new Set(
       [featured?.id, ...latest.map((article) => article.id)].filter(
         (id): id is string => Boolean(id),

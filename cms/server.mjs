@@ -1,5 +1,7 @@
 import {
+  copyFileSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -475,6 +477,15 @@ export function revoltCms() {
       server.middlewares.use("/cms", async (req, res, next) => {
         const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
 
+        if (pathname === "/config.json" && req.method === "GET") {
+          sendJson(res, 200, getSupabasePublicConfig());
+          return;
+        }
+        if (pathname === "/images.json" && req.method === "GET") {
+          sendJson(res, 200, { images: listImages(), today: today() });
+          return;
+        }
+
         const ui = uiFiles[pathname];
         if (ui && req.method === "GET") {
           sendFile(res, ui[0], ui[1]);
@@ -496,6 +507,36 @@ export function revoltCms() {
           sendJson(res, status, { error: message });
         }
       });
+    },
+  };
+}
+
+export function revoltCmsBuild() {
+  return {
+    name: "revolt-cms-build",
+    hooks: {
+      "astro:build:done": ({ dir }) => {
+        const outCms = join(fileURLToPath(dir), "cms");
+        mkdirSync(join(outCms, "vendor"), { recursive: true });
+
+        const version = (name) => Math.floor(statSync(join(cmsDir, name)).mtimeMs);
+        const html = readFileSync(join(cmsDir, "index.html"), "utf8")
+          .replace('"./app.js"', `"./app.js?v=${version("app.js")}"`)
+          .replace('"./style.css"', `"./style.css?v=${version("style.css")}"`);
+
+        writeFileSync(join(outCms, "index.html"), html);
+        copyFileSync(join(cmsDir, "app.js"), join(outCms, "app.js"));
+        copyFileSync(join(cmsDir, "style.css"), join(outCms, "style.css"));
+        copyFileSync(supabaseUmdPath, join(outCms, "vendor", "supabase.js"));
+        writeFileSync(
+          join(outCms, "config.json"),
+          `${JSON.stringify(getSupabasePublicConfig(), null, 2)}\n`,
+        );
+        writeFileSync(
+          join(outCms, "images.json"),
+          `${JSON.stringify({ images: listImages() }, null, 2)}\n`,
+        );
+      },
     },
   };
 }
