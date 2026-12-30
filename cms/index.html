@@ -125,8 +125,22 @@
                   <label class="field">
                     <span>Isi naskah</span>
                     <textarea name="content" rows="16" required></textarea>
-                    <small>Pisahkan paragraf dengan satu baris kosong. <b id="content-count">0</b> paragraf.</small>
+                    <small>Pisahkan paragraf dengan satu baris kosong. Awali baris dengan <code>## </code> untuk subjudul H2. <b id="content-count">0</b> blok.</small>
                   </label>
+                </section>
+
+                <section class="card">
+                  <h3>GEO &amp; FAQ (Opsional)</h3>
+                  <label class="field">
+                    <span>Poin utama (Key Takeaways)</span>
+                    <textarea name="keyTakeaways" rows="4" placeholder="Tulis satu poin utama per baris untuk ringkasan cepat &amp; kutipan AI (GEO)."></textarea>
+                    <small>Satu baris = satu poin di kotak <b>POIN UTAMA</b> artikel.</small>
+                  </label>
+                  <div class="field">
+                    <span>Pertanyaan Umum (FAQ · Schema FAQPage)</span>
+                    <div id="faq-editor" class="faq-editor"></div>
+                    <button type="button" id="faq-add" class="btn btn-small">+ Tambah FAQ</button>
+                  </div>
                 </section>
 
                 <section class="card">

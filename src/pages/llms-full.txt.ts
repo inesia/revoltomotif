@@ -35,12 +35,27 @@ export const GET: APIRoute = async ({ site, url }) => {
     sections.push(`- Ringkasan: ${article.excerpt}`);
     sections.push("");
 
+    if (article.keyTakeaways?.length) {
+      sections.push("### Poin Utama", "");
+      for (const point of article.keyTakeaways) {
+        sections.push(`- ${point}`);
+      }
+      sections.push("");
+    }
+
     const body =
       article.content[0] === article.excerpt
         ? article.content.slice(1)
         : article.content;
     for (const paragraph of body) {
       sections.push(paragraph, "");
+    }
+
+    if (article.faq?.length) {
+      sections.push("### Pertanyaan Umum (FAQ)", "");
+      for (const item of article.faq) {
+        sections.push(`**Q: ${item.question}**`, `A: ${item.answer}`, "");
+      }
     }
   }
 

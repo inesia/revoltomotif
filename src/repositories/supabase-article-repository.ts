@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { mapArticleRow, type ArticleRow } from "../lib/map-supabase";
 import type { Article, ArticleRepository } from "../types/article";
 
-const ARTICLE_SELECT = `
+const ARTICLE_SELECT_BASE = `
   id,
   slug,
   title,
@@ -21,6 +21,12 @@ const ARTICLE_SELECT = `
   seo_description,
   legacy_numeric_id,
   article_tags ( topic_slug, position )
+`;
+
+const ARTICLE_SELECT_GEO = `
+  ${ARTICLE_SELECT_BASE},
+  key_takeaways,
+  faq
 `;
 
 export class SupabaseArticleRepository implements ArticleRepository {
@@ -65,11 +71,21 @@ export class SupabaseArticleRepository implements ArticleRepository {
   }
 
   private async fetchPublished(): Promise<Article[]> {
-    const { data, error } = await this.client
+    let { data, error } = await this.client
       .from("articles")
-      .select(ARTICLE_SELECT)
+      .select(ARTICLE_SELECT_GEO)
       .eq("status", "published")
       .order("published_at", { ascending: true });
+
+    if (error && /key_takeaways|faq/i.test(error.message)) {
+      const fallback = await this.client
+        .from("articles")
+        .select(ARTICLE_SELECT_BASE)
+        .eq("status", "published")
+        .order("published_at", { ascending: true });
+      data = fallback.data as typeof data;
+      error = fallback.error;
+    }
 
     if (error) {
       throw new Error(`Gagal membaca artikel dari Supabase: ${error.message}`);

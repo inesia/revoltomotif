@@ -5,12 +5,19 @@ export const articleSeoSchema = z.object({
   description: z.string().min(1),
 });
 
+export const articleFaqItemSchema = z.object({
+  question: z.string().min(1),
+  answer: z.string().min(1),
+});
+
 export const articleSchema = z.object({
   id: z.string().min(1),
   slug: z.string().min(1),
   title: z.string().min(1),
   excerpt: z.string().min(1),
   content: z.array(z.string().min(1)).min(1),
+  keyTakeaways: z.array(z.string().min(1)).optional(),
+  faq: z.array(articleFaqItemSchema).optional(),
   category: z.string().min(1),
   author: z.string().min(1),
   coverImage: z.string().min(1),

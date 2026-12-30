@@ -106,10 +106,12 @@ export function buildArticleNodes(options: {
   const pageUrl = absoluteUrl(`/artikel/${article.slug}/`, siteUrl);
   const imageUrl = absoluteUrl(article.coverImage, siteUrl);
   const categoryUrl = absoluteUrl(`/kategori/${article.category}/`, siteUrl);
-  const articleBody = article.content.join("\n\n");
+  const articleBody = article.content
+    .map((block) => block.replace(/^##\s+/, ""))
+    .join("\n\n");
   const wordCount = articleBody.split(/\s+/).filter(Boolean).length;
 
-  return [
+  const nodes: Record<string, unknown>[] = [
     {
       "@type": "NewsArticle",
       "@id": `${pageUrl}#article`,
@@ -138,7 +140,12 @@ export function buildArticleNodes(options: {
       articleBody,
       speakable: {
         "@type": "SpeakableSpecification",
-        cssSelector: [".story-head h1", ".story-lead", ".story-body p:first-of-type"],
+        cssSelector: [
+          ".story-head h1",
+          ".story-lead",
+          ".story-takeaways",
+          ".story-body p:first-of-type",
+        ],
       },
       author: {
         "@type": "Organization",
@@ -154,4 +161,21 @@ export function buildArticleNodes(options: {
       { name: article.title, url: pageUrl },
     ]),
   ];
+
+  if (article.faq?.length) {
+    nodes.push({
+      "@type": "FAQPage",
+      "@id": `${pageUrl}#faq`,
+      mainEntity: article.faq.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.answer,
+        },
+      })),
+    });
+  }
+
+  return nodes;
 }

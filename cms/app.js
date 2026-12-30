@@ -62,6 +62,8 @@ function mapArticleRow(row) {
     title: row.title,
     excerpt: row.excerpt,
     content: Array.isArray(row.content) ? row.content : [],
+    keyTakeaways: Array.isArray(row.key_takeaways) ? row.key_takeaways : [],
+    faq: Array.isArray(row.faq) ? row.faq : [],
     category: row.category_slug,
     author: row.author_slug,
     coverImage: row.cover_image,
@@ -86,7 +88,7 @@ async function fetchSupabaseState() {
       supabaseClient
         .from("articles")
         .select(
-          "id, slug, title, excerpt, content, category_slug, author_slug, cover_image, cover_kind, image_alt, status, featured, published_at, updated_at, seo_title, seo_description, legacy_numeric_id, article_tags ( topic_slug, position )",
+          "id, slug, title, excerpt, content, key_takeaways, faq, category_slug, author_slug, cover_image, cover_kind, image_alt, status, featured, published_at, updated_at, seo_title, seo_description, legacy_numeric_id, article_tags ( topic_slug, position )",
         )
         .order("published_at", { ascending: false }),
       supabaseClient
@@ -168,6 +170,8 @@ async function supabaseApi(path, options = {}) {
       title: body.title,
       excerpt: body.excerpt,
       content: body.content,
+      key_takeaways: body.keyTakeaways ?? [],
+      faq: body.faq ?? [],
       category_slug: body.category,
       author_slug: body.author,
       cover_image: body.coverImage,
@@ -208,6 +212,8 @@ async function supabaseApi(path, options = {}) {
         title: body.title,
         excerpt: body.excerpt,
         content: body.content,
+        key_takeaways: body.keyTakeaways ?? [],
+        faq: body.faq ?? [],
         category_slug: body.category,
         author_slug: body.author,
         cover_image: body.coverImage,
@@ -446,6 +452,8 @@ function emptyArticle() {
     title: "",
     excerpt: "",
     content: [],
+    keyTakeaways: [],
+    faq: [],
     category: state.categories[0]?.slug ?? "",
     author: state.authors[0]?.slug ?? "",
     coverImage: state.images[0] ?? "",
@@ -463,6 +471,72 @@ function bodyParagraphs(article) {
   return article.content[0] === article.excerpt ? article.content.slice(1) : article.content;
 }
 
+function renderFaqEditor(items = []) {
+  const container = $("#faq-editor");
+  container.replaceChildren();
+  const list = items.length ? items : [];
+  for (const item of list) {
+    container.append(createFaqRow(item.question ?? "", item.answer ?? ""));
+  }
+}
+
+function createFaqRow(question = "", answer = "") {
+  const removeBtn = el("button", {
+    type: "button",
+    className: "btn btn-small btn-danger",
+    text: "Hapus",
+  });
+  const qInput = el("input", {
+    type: "text",
+    name: "faqQuestion",
+    placeholder: "Pertanyaan (mis. Apakah suku cadang masih mudah didapat?)",
+    value: question,
+  });
+  const aInput = el("textarea", {
+    name: "faqAnswer",
+    rows: 2,
+    placeholder: "Jawaban singkat, faktual, dan langsung ke inti.",
+    value: answer,
+  });
+  const row = el("div", { className: "faq-row" }, [
+    el("div", { className: "faq-row-head" }, [
+      el("span", { text: "Item FAQ" }),
+      removeBtn,
+    ]),
+    qInput,
+    aInput,
+  ]);
+  removeBtn.addEventListener("click", () => {
+    row.remove();
+    updateDerived();
+  });
+  return row;
+}
+
+$("#faq-add").addEventListener("click", () => {
+  const row = createFaqRow();
+  $("#faq-editor").append(row);
+  row.querySelector("input")?.focus();
+  updateDerived();
+});
+
+function readKeyTakeaways() {
+  return field("keyTakeaways")
+    .value.split(/\r?\n/)
+    .map((line) => line.replace(/^[-•*]\s*/, "").trim())
+    .filter(Boolean);
+}
+
+function readFaq() {
+  const rows = [...document.querySelectorAll("#faq-editor .faq-row")];
+  return rows
+    .map((row) => ({
+      question: row.querySelector('[name="faqQuestion"]')?.value.trim() ?? "",
+      answer: row.querySelector('[name="faqAnswer"]')?.value.trim() ?? "",
+    }))
+    .filter((item) => item.question && item.answer);
+}
+
 function loadArticle(id) {
   const article = id ? state.articles.find((item) => item.id === id) : emptyArticle();
   if (!article) return;
@@ -478,6 +552,8 @@ function loadArticle(id) {
   field("slug").value = article.slug;
   field("excerpt").value = article.excerpt;
   field("content").value = bodyParagraphs(article).join("\n\n");
+  field("keyTakeaways").value = (article.keyTakeaways ?? []).join("\n");
+  renderFaqEditor(article.faq ?? []);
   field("status").value = article.status;
   field("publishedAt").value = article.publishedAt;
   field("featured").checked = article.featured;
@@ -516,6 +592,8 @@ function readForm() {
     slug: field("slug").value.trim(),
     excerpt: field("excerpt").value.trim(),
     content: readContent(),
+    keyTakeaways: readKeyTakeaways(),
+    faq: readFaq(),
     category: field("category").value,
     author: field("author").value,
     coverImage: field("coverImage").value,

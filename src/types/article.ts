@@ -7,12 +7,19 @@ export interface ArticleSeo {
   description: string;
 }
 
+export interface ArticleFaqItem {
+  question: string;
+  answer: string;
+}
+
 export interface Article {
   id: string;
   slug: string;
   title: string;
   excerpt: string;
   content: string[];
+  keyTakeaways?: string[];
+  faq?: ArticleFaqItem[];
   category: string;
   author: string;
   coverImage: string;

@@ -21,7 +21,10 @@ const lead = article.title.endsWith(highlight)
   ? article.title.slice(0, -highlight.length)
   : article.title;
 const snippet = article.content.find(
-  (paragraph) => paragraph.trim() && paragraph.trim() !== article.excerpt.trim(),
+  (paragraph) =>
+    paragraph.trim() &&
+    !paragraph.trim().startsWith("## ") &&
+    paragraph.trim() !== article.excerpt.trim(),
 );
 const wordCount = article.content
   .join(" ")

@@ -8,6 +8,7 @@ import { articleService } from "../../services/article-service";
 import { siteConfig } from "../../config/site";
 import { formatArticleDate } from "../../lib/dates";
 import { buildArticleNodes, resolveSiteUrl } from "../../lib/seo";
+import { slugify } from "../../lib/slug";
 
 export const getStaticPaths = (async () => {
   const articles = await articleService.getPublishedArticles();
@@ -28,10 +29,32 @@ const topics = article.tags.map((tag) => ({
   href: articleService.getTopicBySlug(tag) ? `/topik/${tag}/` : null,
 }));
 const isInstagram = article.coverKind === "instagram";
-const body =
+const rawBody =
   article.content[0] === article.excerpt
     ? article.content.slice(1)
     : article.content;
+
+const blocks = rawBody.map((entry) => {
+  const trimmed = entry.trim();
+  if (trimmed.startsWith("## ")) {
+    const text = trimmed.slice(3).trim();
+    return { type: "heading" as const, text, id: slugify(text) };
+  }
+  return { type: "paragraph" as const, text: trimmed };
+});
+
+const headings = blocks.filter((block) => block.type === "heading");
+const wordCount = blocks
+  .map((block) => block.text)
+  .join(" ")
+  .split(/\s+/)
+  .filter(Boolean).length;
+const readMinutes = Math.max(1, Math.ceil(wordCount / 180));
+const tocItems = [
+  ...headings.map((h) => ({ id: h.id, label: h.text })),
+  ...(article.faq?.length ? [{ id: "faq", label: "Pertanyaan Umum (FAQ)" }] : []),
+];
+
 const siteUrl = resolveSiteUrl(Astro.site, Astro.url);
 const jsonLd = buildArticleNodes({
   article,
@@ -70,7 +93,7 @@ const jsonLd = buildArticleNodes({
                 <em>
                   <a href={`/kategori/${article.category}/`}>{categoryName}</a>
                 </em>
-                NASKAH CONTOH
+                {readMinutes} MENIT BACA
               </div>
               <h1>{article.title}</h1>
               <p class="story-lead">{article.excerpt}</p>
@@ -103,8 +126,45 @@ const jsonLd = buildArticleNodes({
                 }
               </p>
             </header>
+
+            {
+              article.keyTakeaways?.length ? (
+                <section class="story-takeaways" aria-label="Poin utama">
+                  <span class="story-box-kicker">POIN UTAMA</span>
+                  <ul>
+                    {article.keyTakeaways.map((point) => (
+                      <li>{point}</li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null
+            }
+
+            {
+              tocItems.length >= 2 ? (
+                <nav class="story-toc" aria-label="Daftar isi artikel">
+                  <strong>Daftar Isi</strong>
+                  <ol>
+                    {tocItems.map((item) => (
+                      <li>
+                        <a href={`#${item.id}`}>{item.label}</a>
+                      </li>
+                    ))}
+                  </ol>
+                </nav>
+              ) : null
+            }
+
             <div class="story-body">
-              {body.map((paragraph) => <p>{paragraph}</p>)}
+              {blocks.map((block) =>
+                block.type === "heading" ? (
+                  <h2 id={block.id} class="story-subhead">
+                    {block.text}
+                  </h2>
+                ) : (
+                  <p>{block.text}</p>
+                ),
+              )}
             </div>
           </div>
         </div>
@@ -115,7 +175,7 @@ const jsonLd = buildArticleNodes({
               <em>
                 <a href={`/kategori/${article.category}/`}>{categoryName}</a>
               </em>
-              NASKAH CONTOH
+              {readMinutes} MENIT BACA
             </div>
             <h1>{article.title}</h1>
             <p class="story-lead">{article.excerpt}</p>
@@ -151,12 +211,66 @@ const jsonLd = buildArticleNodes({
           <figure class="cover">
             <CoverImage article={article} eager={true} />
           </figure>
+
+          {
+            article.keyTakeaways?.length ? (
+              <section class="story-takeaways" aria-label="Poin utama">
+                <span class="story-box-kicker">POIN UTAMA</span>
+                <ul>
+                  {article.keyTakeaways.map((point) => (
+                    <li>{point}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null
+          }
+
+          {
+            tocItems.length >= 2 ? (
+              <nav class="story-toc" aria-label="Daftar isi artikel">
+                <strong>Daftar Isi</strong>
+                <ol>
+                  {tocItems.map((item) => (
+                    <li>
+                      <a href={`#${item.id}`}>{item.label}</a>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            ) : null
+          }
+
           <div class="story-body">
-            {body.map((paragraph) => <p>{paragraph}</p>)}
+            {blocks.map((block) =>
+              block.type === "heading" ? (
+                <h2 id={block.id} class="story-subhead">
+                  {block.text}
+                </h2>
+              ) : (
+                <p>{block.text}</p>
+              ),
+            )}
           </div>
         </>
       )
     }
+
+    {
+      article.faq?.length ? (
+        <section id="faq" class="story-faq" aria-label="Pertanyaan umum">
+          <h2>Pertanyaan Umum (FAQ)</h2>
+          <div class="faq-list">
+            {article.faq.map((item, index) => (
+              <details class="faq-item" open={index === 0}>
+                <summary>{item.question}</summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      ) : null
+    }
+
     {
       topics.length ? (
         <p class="story-tags">

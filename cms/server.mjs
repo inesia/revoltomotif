@@ -90,6 +90,15 @@ const articleInput = z.object({
   title: z.string().trim().min(1, "Judul wajib diisi."),
   excerpt: z.string().trim().min(1, "Ringkasan wajib diisi."),
   content: z.array(z.string().trim().min(1)).min(1, "Isi naskah minimal satu paragraf."),
+  keyTakeaways: z.array(z.string().trim().min(1)).optional(),
+  faq: z
+    .array(
+      z.object({
+        question: z.string().trim().min(1),
+        answer: z.string().trim().min(1),
+      }),
+    )
+    .optional(),
   category: z.string().min(1),
   author: z.string().min(1),
   coverImage: z.string().startsWith("/assets/", "Sampul harus dari folder /assets/."),
@@ -274,6 +283,8 @@ function saveArticle(input, existingId) {
     title: input.title,
     excerpt: input.excerpt,
     content: input.content,
+    ...(input.keyTakeaways?.length ? { keyTakeaways: input.keyTakeaways } : {}),
+    ...(input.faq?.length ? { faq: input.faq } : {}),
     category: input.category,
     author: input.author,
     coverImage: input.coverImage,

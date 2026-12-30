@@ -12,6 +12,8 @@ export interface ArticleRow {
   title: string;
   excerpt: string;
   content: unknown;
+  key_takeaways?: unknown;
+  faq?: unknown;
   category_slug: string;
   author_slug: string;
   cover_image: string;
@@ -36,12 +38,32 @@ export function mapArticleRow(row: ArticleRow): Article {
     .sort((a, b) => a.position - b.position)
     .map((tag) => tag.topic_slug);
 
+  const keyTakeaways = Array.isArray(row.key_takeaways)
+    ? row.key_takeaways.filter(
+        (item): item is string => typeof item === "string" && item.trim().length > 0,
+      )
+    : [];
+
+  const faq = Array.isArray(row.faq)
+    ? row.faq.filter(
+        (item): item is { question: string; answer: string } =>
+          typeof item === "object" &&
+          item !== null &&
+          typeof (item as { question?: unknown }).question === "string" &&
+          typeof (item as { answer?: unknown }).answer === "string" &&
+          (item as { question: string }).question.trim().length > 0 &&
+          (item as { answer: string }).answer.trim().length > 0,
+      )
+    : [];
+
   return articleSchema.parse({
     id: row.id,
     slug: row.slug,
     title: row.title,
     excerpt: row.excerpt,
     content: row.content,
+    ...(keyTakeaways.length ? { keyTakeaways } : {}),
+    ...(faq.length ? { faq } : {}),
     category: row.category_slug,
     author: row.author_slug,
     coverImage: row.cover_image,
