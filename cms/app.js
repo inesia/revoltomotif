@@ -6,6 +6,9 @@ let state = null;
 let currentId = null;
 let savedSnapshot = "";
 let homepageDraft = null;
+let cmsMode = "local";
+let supabaseClient = null;
+let localAssets = [];
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#article-form");
@@ -43,7 +46,286 @@ function toast(message, isError = false) {
   toastTimer = setTimeout(() => (node.hidden = true), isError ? 6000 : 3000);
 }
 
+function todayLocal() {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60000;
+  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+}
+
+function mapArticleRow(row) {
+  const tags = [...(row.article_tags ?? [])]
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+    .map((item) => item.topic_slug);
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    excerpt: row.excerpt,
+    content: Array.isArray(row.content) ? row.content : [],
+    category: row.category_slug,
+    author: row.author_slug,
+    coverImage: row.cover_image,
+    coverKind: row.cover_kind,
+    imageAlt: row.image_alt,
+    tags,
+    status: row.status,
+    featured: Boolean(row.featured),
+    publishedAt: row.published_at,
+    updatedAt: row.updated_at,
+    seo: {
+      title: row.seo_title,
+      description: row.seo_description,
+    },
+    legacyNumericId: row.legacy_numeric_id ?? null,
+  };
+}
+
+async function fetchSupabaseState() {
+  const [articlesRes, categoriesRes, authorsRes, topicsRes, homepageRes, storageRes] =
+    await Promise.all([
+      supabaseClient
+        .from("articles")
+        .select(
+          "id, slug, title, excerpt, content, category_slug, author_slug, cover_image, cover_kind, image_alt, status, featured, published_at, updated_at, seo_title, seo_description, legacy_numeric_id, article_tags ( topic_slug, position )",
+        )
+        .order("published_at", { ascending: false }),
+      supabaseClient
+        .from("categories")
+        .select("slug, name, nav_label, sort_order")
+        .order("sort_order", { ascending: true }),
+      supabaseClient.from("authors").select("slug, name, bio").order("slug"),
+      supabaseClient
+        .from("topics")
+        .select("slug, label, sort_order")
+        .order("sort_order", { ascending: true }),
+      supabaseClient
+        .from("homepage_settings")
+        .select("featured_id, latest_ids, drive_safely_id")
+        .eq("id", "default")
+        .maybeSingle(),
+      supabaseClient.storage.from("covers").list("", { limit: 200 }),
+    ]);
+
+  if (articlesRes.error) throw new Error(articlesRes.error.message);
+  if (categoriesRes.error) throw new Error(categoriesRes.error.message);
+  if (authorsRes.error) throw new Error(authorsRes.error.message);
+  if (topicsRes.error) throw new Error(topicsRes.error.message);
+  if (homepageRes.error) throw new Error(homepageRes.error.message);
+
+  const articles = (articlesRes.data ?? []).map(mapArticleRow);
+  const storedImages = (storageRes.data ?? [])
+    .filter((item) => item && item.name && !item.name.endsWith("/"))
+    .map(
+      (item) =>
+        supabaseClient.storage.from("covers").getPublicUrl(item.name).data
+          .publicUrl,
+    );
+
+  const hp = homepageRes.data;
+  const fallbackId = articles.find((a) => a.featured)?.id ?? articles[0]?.id ?? "";
+
+  return {
+    articles,
+    categories: (categoriesRes.data ?? []).map((row) => ({
+      slug: row.slug,
+      name: row.name,
+      navLabel: row.nav_label,
+    })),
+    authors: (authorsRes.data ?? []).map((row) => ({
+      slug: row.slug,
+      name: row.name,
+      bio: row.bio,
+    })),
+    topics: (topicsRes.data ?? []).map((row) => ({
+      slug: row.slug,
+      label: row.label,
+    })),
+    homepage: {
+      featuredId: hp?.featured_id ?? fallbackId,
+      latestIds: Array.isArray(hp?.latest_ids) ? hp.latest_ids : [],
+      driveSafelyId: hp?.drive_safely_id ?? fallbackId,
+    },
+    images: [...new Set([...storedImages, ...localAssets])],
+    today: todayLocal(),
+  };
+}
+
+async function supabaseApi(path, options = {}) {
+  const method = options.method ?? "GET";
+  const body = options.body;
+
+  if (path === "/state" && method === "GET") {
+    state = await fetchSupabaseState();
+    return state;
+  }
+
+  if (path === "/articles" && method === "POST") {
+    const id = body.slug;
+    const now = todayLocal();
+    const { error } = await supabaseClient.from("articles").insert({
+      id,
+      slug: body.slug,
+      title: body.title,
+      excerpt: body.excerpt,
+      content: body.content,
+      category_slug: body.category,
+      author_slug: body.author,
+      cover_image: body.coverImage,
+      cover_kind: body.coverKind,
+      image_alt: body.imageAlt,
+      status: body.status,
+      featured: body.featured,
+      published_at: body.publishedAt,
+      updated_at: now,
+      seo_title: body.seo.title,
+      seo_description: body.seo.description,
+    });
+    if (error) throw new Error(error.message);
+
+    if (body.tags.length > 0) {
+      const { error: tagError } = await supabaseClient.from("article_tags").insert(
+        body.tags.map((topicSlug, position) => ({
+          article_id: id,
+          topic_slug: topicSlug,
+          position,
+        })),
+      );
+      if (tagError) throw new Error(tagError.message);
+    }
+
+    state = await fetchSupabaseState();
+    return { article: state.articles.find((item) => item.id === id), state };
+  }
+
+  const articleMatch = path.match(/^\/articles\/([a-z0-9-]+)$/);
+  if (articleMatch && method === "PUT") {
+    const id = articleMatch[1];
+    const now = todayLocal();
+    const { error } = await supabaseClient
+      .from("articles")
+      .update({
+        slug: body.slug,
+        title: body.title,
+        excerpt: body.excerpt,
+        content: body.content,
+        category_slug: body.category,
+        author_slug: body.author,
+        cover_image: body.coverImage,
+        cover_kind: body.coverKind,
+        image_alt: body.imageAlt,
+        status: body.status,
+        featured: body.featured,
+        published_at: body.publishedAt,
+        updated_at: now,
+        seo_title: body.seo.title,
+        seo_description: body.seo.description,
+      })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+
+    const { error: delTagErr } = await supabaseClient
+      .from("article_tags")
+      .delete()
+      .eq("article_id", id);
+    if (delTagErr) throw new Error(delTagErr.message);
+
+    if (body.tags.length > 0) {
+      const { error: insTagErr } = await supabaseClient.from("article_tags").insert(
+        body.tags.map((topicSlug, position) => ({
+          article_id: id,
+          topic_slug: topicSlug,
+          position,
+        })),
+      );
+      if (insTagErr) throw new Error(insTagErr.message);
+    }
+
+    state = await fetchSupabaseState();
+    return { article: state.articles.find((item) => item.id === id), state };
+  }
+
+  if (articleMatch && method === "DELETE") {
+    const id = articleMatch[1];
+    const { error } = await supabaseClient.from("articles").delete().eq("id", id);
+    if (error) throw new Error(error.message);
+    state = await fetchSupabaseState();
+    return { state };
+  }
+
+  if (path === "/homepage" && method === "PUT") {
+    const { error } = await supabaseClient.from("homepage_settings").upsert({
+      id: "default",
+      featured_id: body.featuredId || null,
+      latest_ids: body.latestIds ?? [],
+      drive_safely_id: body.driveSafelyId || null,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) throw new Error(error.message);
+    state = await fetchSupabaseState();
+    return { state };
+  }
+
+  if (path === "/topics" && method === "POST") {
+    const slug = slugify(body.label);
+    if (!slug) throw new Error("Nama topik tidak valid.");
+    const nextOrder = state.topics.length;
+    const { error } = await supabaseClient.from("topics").insert({
+      slug,
+      label: body.label.trim(),
+      sort_order: nextOrder,
+    });
+    if (error) throw new Error(error.message);
+    state = await fetchSupabaseState();
+    return { topic: state.topics.find((item) => item.slug === slug), state };
+  }
+
+  const topicMatch = path.match(/^\/topics\/([a-z0-9-]+)$/);
+  if (topicMatch && method === "DELETE") {
+    const slug = topicMatch[1];
+    if (state.articles.some((article) => article.tags.includes(slug))) {
+      throw new Error("Topik masih dipakai artikel.");
+    }
+    const { error } = await supabaseClient.from("topics").delete().eq("slug", slug);
+    if (error) throw new Error(error.message);
+    state = await fetchSupabaseState();
+    return { state };
+  }
+
+  if (path === "/upload" && method === "POST") {
+    const ext = body.filename.includes(".")
+      ? body.filename.slice(body.filename.lastIndexOf(".")).toLowerCase()
+      : ".webp";
+    const stem =
+      slugify(body.filename.replace(/\.[^.]+$/, "")) || "sampul";
+    const objectName = `${Date.now()}-${stem}${ext}`;
+    const base64 = body.data.replace(/^data:([^;]+);base64,/, (_, mime) => {
+      return "";
+    });
+    const mimeMatch = body.data.match(/^data:([^;]+);base64,/);
+    const contentType = mimeMatch ? mimeMatch[1] : "image/webp";
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+
+    const { error } = await supabaseClient.storage
+      .from("covers")
+      .upload(objectName, bytes, { contentType, upsert: true });
+    if (error) throw new Error(error.message);
+
+    const publicUrl = supabaseClient.storage
+      .from("covers")
+      .getPublicUrl(objectName).data.publicUrl;
+    state = await fetchSupabaseState();
+    return { path: publicUrl, state };
+  }
+
+  throw new Error(`Operasi tidak didukung: ${method} ${path}`);
+}
+
 async function api(path, options = {}) {
+  if (cmsMode === "supabase") {
+    return supabaseApi(path, options);
+  }
   const response = await fetch(`/cms/api${path}/`, {
     ...options,
     headers: options.body ? { "Content-Type": "application/json" } : undefined,
@@ -563,14 +845,132 @@ $("#topic-form").addEventListener("submit", async (event) => {
   }
 });
 
-/* ---------- Start ---------- */
+/* ---------- Start & Auth ---------- */
+
+function showLogin(message = "") {
+  $("#admin-shell").hidden = true;
+  $("#auth-screen").hidden = false;
+  const errNode = $("#login-error");
+  errNode.textContent = message;
+  errNode.hidden = !message;
+}
+
+async function enterAdmin(user = null) {
+  $("#auth-screen").hidden = true;
+  $("#admin-shell").hidden = false;
+  if (user) {
+    $("#auth-info").hidden = false;
+    $("#auth-email").textContent = user.email ?? user.id;
+    $("#cms-mode-label").textContent = "Supabase Auth";
+    $("#cms-mode-hint").textContent =
+      "Terhubung langsung ke Supabase. Artikel draf tidak tampil di situs publik.";
+  } else {
+    $("#auth-info").hidden = true;
+    $("#cms-mode-label").textContent = "Mode lokal";
+    $("#cms-mode-hint").textContent =
+      "Tanpa login. Hanya aktif saat npm run dev.";
+  }
+  state = await api("/state");
+  loadArticle(
+    state.articles.find((article) => article.featured)?.id ??
+      state.articles[0]?.id ??
+      null,
+  );
+}
+
+async function verifyAndEnterSupabase(session) {
+  if (!session?.user) {
+    showLogin();
+    return;
+  }
+  const { data: adminRow, error } = await supabaseClient
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", session.user.id)
+    .maybeSingle();
+
+  if (error) {
+    showLogin(`Gagal memeriksa hak akses admin: ${error.message}`);
+    return;
+  }
+  if (!adminRow) {
+    await supabaseClient.auth.signOut();
+    showLogin(
+      "Akun ini belum terdaftar sebagai admin di tabel public.admin_users.",
+    );
+    return;
+  }
+
+  await enterAdmin(session.user);
+}
+
+$("#login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = $("#login-submit");
+  const email = event.currentTarget.elements.namedItem("email").value.trim();
+  const password = event.currentTarget.elements.namedItem("password").value;
+  if (!email || !password) {
+    showLogin("Email dan password wajib diisi.");
+    return;
+  }
+  submit.disabled = true;
+  try {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email,
+      password,
+    });
+    if (error) {
+      showLogin(error.message);
+      return;
+    }
+    await verifyAndEnterSupabase(data.session);
+  } catch (err) {
+    showLogin(err.message);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+$("#logout-btn").addEventListener("click", async () => {
+  if (!confirmDiscard()) return;
+  if (supabaseClient) await supabaseClient.auth.signOut();
+  savedSnapshot = "";
+  currentId = null;
+  showLogin();
+});
 
 async function start() {
   try {
-    state = await api("/state");
-    loadArticle(state.articles.find((article) => article.featured)?.id ?? state.articles[0]?.id ?? null);
+    const configRes = await fetch("/cms/api/config/");
+    const config = await configRes.json().catch(() => ({ mode: "local" }));
+    if (config.mode === "supabase" && config.supabaseUrl && config.supabaseAnonKey) {
+      if (!window.supabase?.createClient) {
+        throw new Error("Library Supabase gagal dimuat dari /cms/vendor/supabase.js.");
+      }
+      cmsMode = "supabase";
+      supabaseClient = window.supabase.createClient(
+        config.supabaseUrl,
+        config.supabaseAnonKey,
+      );
+      const imagesRes = await fetch("/cms/api/images/").catch(() => null);
+      if (imagesRes?.ok) {
+        const imgData = await imagesRes.json().catch(() => ({}));
+        localAssets = Array.isArray(imgData.images) ? imgData.images : [];
+      }
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (error) {
+        showLogin(error.message);
+        return;
+      }
+      await verifyAndEnterSupabase(data.session);
+      return;
+    }
+
+    cmsMode = "local";
+    await enterAdmin(null);
   } catch (err) {
     toast(err.message, true);
+    showLogin(err.message);
   }
 }
 

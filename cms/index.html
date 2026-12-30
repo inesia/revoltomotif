@@ -8,13 +8,36 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <div class="shell">
+    <div id="auth-screen" class="auth-screen" hidden>
+      <form id="login-form" class="card auth-card" novalidate>
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">R</span>
+          <div>
+            <strong>Revolt Admin</strong>
+            <small>Supabase Auth</small>
+          </div>
+        </div>
+        <p class="hint">Masuk menggunakan akun admin yang terdaftar di Supabase Authentication dan tabel <code>admin_users</code>.</p>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+        <label class="field">
+          <span>Email</span>
+          <input type="email" name="email" autocomplete="username" required />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="btn btn-primary" id="login-submit">Masuk</button>
+      </form>
+    </div>
+
+    <div class="shell" id="admin-shell" hidden>
       <aside class="nav">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">R</span>
           <div>
             <strong>Revolt Admin</strong>
-            <small>Mode lokal</small>
+            <small id="cms-mode-label">Mode lokal</small>
           </div>
         </div>
 
@@ -31,8 +54,12 @@
         </nav>
 
         <div class="nav-foot">
+          <div id="auth-info" class="auth-info" hidden>
+            <small id="auth-email"></small>
+            <button type="button" id="logout-btn" class="btn btn-small">Keluar</button>
+          </div>
           <a href="/" target="_blank" rel="noopener">Lihat situs ↗</a>
-          <p>Tanpa login. Hanya aktif saat <code>npm run dev</code>. Perubahan tersimpan di <code>src/data/</code>.</p>
+          <p id="cms-mode-hint">Hanya aktif saat <code>npm run dev</code>.</p>
         </div>
       </aside>
 
@@ -248,6 +275,7 @@
       </div>
     </div>
 
+    <script src="./vendor/supabase.js"></script>
     <script type="module" src="./app.js"></script>
   </body>
 </html>

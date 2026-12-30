@@ -77,6 +77,24 @@ a { color: var(--primary); }
 .nav-foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--muted); padding: 0 6px; }
 .nav-foot a { font-weight: 600; text-decoration: none; }
 .nav-foot a:hover { text-decoration: underline; }
+.auth-info { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.auth-info small { color: var(--text); font-weight: 600; word-break: break-all; }
+
+/* ---------- Auth screen ---------- */
+
+.auth-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+}
+.auth-card {
+  width: min(400px, 100%);
+  padding: 24px;
+}
+.auth-card .brand { padding: 0; }
+.auth-card .form-error { margin-bottom: 0; }
 
 .content { min-width: 0; }
 

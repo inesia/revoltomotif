@@ -23,6 +23,46 @@ const files = {
   homepage: join(dataDir, "homepage.json"),
 };
 
+const supabaseUmdPath = join(
+  root,
+  "node_modules",
+  "@supabase",
+  "supabase-js",
+  "dist",
+  "umd",
+  "supabase.js",
+);
+
+function readEnvFile() {
+  const envPath = join(root, ".env");
+  const values = {};
+  if (!existsSync(envPath)) return values;
+  for (const rawLine of readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    const val = line.slice(eq + 1).trim().replace(/^(['"])(.*)\1$/, "$2");
+    values[key] = val;
+  }
+  return values;
+}
+
+function getSupabasePublicConfig() {
+  const envFile = readEnvFile();
+  const url = (process.env.SUPABASE_URL || envFile.SUPABASE_URL || "").trim();
+  const anonKey = (
+    process.env.SUPABASE_ANON_KEY ||
+    envFile.SUPABASE_ANON_KEY ||
+    ""
+  ).trim();
+  if (!url || !anonKey) {
+    return { mode: "local", supabaseUrl: null, supabaseAnonKey: null };
+  }
+  return { mode: "supabase", supabaseUrl: url, supabaseAnonKey: anonKey };
+}
+
 const uploadFolders = {
   ig: "/assets/ig/",
   assets: "/assets/",
@@ -363,14 +403,23 @@ function sendFile(res, path, type) {
 }
 
 const uiFiles = {
-  "/": ["index.html", "text/html; charset=utf-8"],
-  "/app.js": ["app.js", "text/javascript; charset=utf-8"],
-  "/style.css": ["style.css", "text/css; charset=utf-8"],
+  "/": [join(cmsDir, "index.html"), "text/html; charset=utf-8"],
+  "/app.js": [join(cmsDir, "app.js"), "text/javascript; charset=utf-8"],
+  "/style.css": [join(cmsDir, "style.css"), "text/css; charset=utf-8"],
+  "/vendor/supabase.js": [supabaseUmdPath, "text/javascript; charset=utf-8"],
 };
 
 async function handleApi(req, res, pathname) {
   const method = req.method ?? "GET";
   if (method !== "GET") assertSameOrigin(req);
+
+  if (pathname === "/api/config" && method === "GET") {
+    return sendJson(res, 200, getSupabasePublicConfig());
+  }
+
+  if (pathname === "/api/images" && method === "GET") {
+    return sendJson(res, 200, { images: listImages(), today: today() });
+  }
 
   if (pathname === "/api/state" && method === "GET") {
     return sendJson(res, 200, getState());
@@ -428,7 +477,7 @@ export function revoltCms() {
 
         const ui = uiFiles[pathname];
         if (ui && req.method === "GET") {
-          sendFile(res, join(cmsDir, ui[0]), ui[1]);
+          sendFile(res, ui[0], ui[1]);
           return;
         }
 
